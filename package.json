@@ -1,0 +1,15 @@
+{
+  "name": "partylive",
+  "private": true,
+  "version": "0.0.1",
+  "description": "聚会实时互动系统：内容展示 + 实时答题积分",
+  "workspaces": [
+    "server",
+    "client-screen",
+    "client-audience",
+    "client-admin"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server"
+  }
+}
