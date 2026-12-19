@@ -11,10 +11,12 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// TODO: 托管三个前端构建产物
+// TODO: 托管五个前端构建产物
+// app.use("/registration", express.static("../client-registration/dist"));
+// app.use("/admin", express.static("../client-admin/dist"));
+// app.use("/host", express.static("../client-host/dist"));
 // app.use("/screen", express.static("../client-screen/dist"));
 // app.use("/play", express.static("../client-audience/dist"));
-// app.use("/admin", express.static("../client-admin/dist"));
 
 app.get("/health", (req, res) => {
   res.json({ ok: true });
