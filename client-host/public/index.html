@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PartyLive 主持人端（最小闭环）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #111; color: #eee; }
+  h1 { font-size: 18px; color: #888; }
+  .stage-card { background: #1c1f26; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .stage-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .status { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; margin-bottom: 10px; }
+  .status-idle { background: #3a3a3a; color: #ccc; }
+  .status-open { background: #16301c; color: #8fe29a; }
+  .status-closed { background: #30261c; color: #e2c48f; }
+  .status-settled { background: #27210f; color: #ffd166; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { flex: 1; min-width: 90px; padding: 14px 10px; font-size: 16px; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; }
+  .btn-open { background: #2e7d32; color: #fff; }
+  .btn-close { background: #c77700; color: #fff; }
+  .btn-settle { background: #1565c0; color: #fff; }
+  button:disabled { opacity: 0.35; cursor: default; }
+  #answeredCount { font-size: 14px; color: #9ca3af; margin-top: 8px; }
+  #noSession { color: #e57373; }
+</style>
+</head>
+<body>
+<h1>主持人端 · 答题流程控制</h1>
+<div id="noSession" style="display:none">URL 需要带 ?session=ID（从管理端复制链接）</div>
+<div id="stageList"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const sessionId = params.get("session");
+if (!sessionId) {
+  document.getElementById("noSession").style.display = "block";
+}
+
+let stages = [];
+let answeredCounts = {}; // stageId -> count
+
+function statusLabel(s) {
+  return { idle: "未开始", open: "进行中", closed: "已截止", settled: "已结算" }[s] || s;
+}
+
+function render() {
+  const container = document.getElementById("stageList");
+  container.innerHTML = "";
+  stages.forEach((stage) => {
+    const card = document.createElement("div");
+    card.className = "stage-card";
+    const count = answeredCounts[stage.id] ?? 0;
+    card.innerHTML = `
+      <div class="stage-title">${stage.title}</div>
+      <span class="status status-${stage.status}">${statusLabel(stage.status)}</span>
+      <div class="btn-row">
+        <button class="btn-open" ${stage.status !== "idle" ? "disabled" : ""} data-action="open" data-id="${stage.id}">开始</button>
+        <button class="btn-close" ${stage.status !== "open" ? "disabled" : ""} data-action="close" data-id="${stage.id}">截止</button>
+        <button class="btn-settle" ${stage.status !== "closed" && stage.status !== "settled" ? "disabled" : ""} data-action="settle" data-id="${stage.id}">结算</button>
+      </div>
+      <div id="answeredCount">已作答 ${count} 人</div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+async function loadStages() {
+  const res = await fetch(`/api/sessions/${sessionId}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  stages = data.stages;
+  render();
+}
+
+if (sessionId) {
+  loadStages();
+
+  const socket = io();
+  socket.on("connect", () => {
+    socket.emit("session:join", { sessionId, role: "host" }, (resp) => {
+      if (!resp?.ok) console.error(resp);
+    });
+  });
+
+  socket.on("stage:opened", (stage) => {
+    const s = stages.find((x) => x.id === stage.id);
+    if (s) s.status = "open";
+    answeredCounts[stage.id] = 0;
+    render();
+  });
+  socket.on("stage:closed", ({ stageId }) => {
+    const s = stages.find((x) => x.id === stageId);
+    if (s) s.status = "closed";
+    render();
+  });
+  socket.on("stage:settled", ({ stageId }) => {
+    const s = stages.find((x) => x.id === stageId);
+    if (s) s.status = "settled";
+    render();
+  });
+  socket.on("answer:progress", ({ stageId, answeredCount }) => {
+    answeredCounts[stageId] = answeredCount;
+    render();
+  });
+
+  document.getElementById("stageList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const stageId = btn.dataset.id;
+    socket.emit(`stage:${action}`, { sessionId, stageId }, (resp) => {
+      if (!resp?.ok) alert("操作失败：" + (resp?.error || "unknown"));
+    });
+  });
+}
+</script>
+</body>
+</html>

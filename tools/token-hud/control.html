@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>乐聚互动 · 直播 HUD 实时控制台</title>
+  <style>
+    :root {
+      --bg: #080C18;
+      --surface: #11182B;
+      --surface-2: #18223B;
+      --border: rgba(148, 175, 224, 0.20);
+      --text: #F3F5FB;
+      --muted: #98A6C2;
+      --coral: #F56A4D;
+      --magenta: #E83E8C;
+      --cyan: #38D9F5;
+      --amber: #FBBF54;
+      --emerald: #34D399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(245, 106, 77, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 90%, rgba(56, 217, 245, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      padding: 20px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group img {
+      width: 36px;
+      height: 36px;
+      filter: drop-shadow(0 0 10px rgba(232, 62, 140, 0.45));
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      background: rgba(17, 24, 43, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      backdrop-filter: blur(16px);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .stat-val { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 11px;
+    }
+
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    .switches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .switch-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .switch-card input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--magenta);
+      cursor: pointer;
+    }
+
+    .task-editor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .task-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .task-row input[type="text"] {
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      border: 0;
+      background: linear-gradient(135deg, var(--coral), var(--magenta));
+      color: #FFFFFF;
+      box-shadow: 0 8px 22px rgba(232, 62, 140, 0.34);
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .btn-danger {
+      min-height: 36px;
+      padding: 6px 10px;
+      color: #FDA4AF;
+      border-color: rgba(244, 63, 94, 0.3);
+      background: rgba(244, 63, 94, 0.10);
+    }
+
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(17, 24, 43, 0.96);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #D1FAE5;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 9999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast">已实时同步到直播 HUD</div>
+
+  <div class="wrap">
+    <header class="header">
+      <div class="title-group">
+        <img src="/icon.png" alt="LeParty" />
+        <div>
+          <h1>直播 HUD 实时控制台</h1>
+          <div class="sub">修改即刻同步至所有打开的 HUD 与 OBS 画面</div>
+        </div>
+      </div>
+      <div class="header-links">
+        <a class="btn" href="/hud?preview=1" target="_blank">打开深色看板 ↗</a>
+        <a class="btn" href="/hud?style=overlay&preview=1" target="_blank">预览全屏 Overlay ↗</a>
+      </div>
+    </header>
+
+    <!-- Live Metrics -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>实时 Token 数据</span>
+        <button class="btn" id="resetBtn" type="button">↺ 归零本场新增与计时</button>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-label">累计总吞吐</div>
+          <div class="stat-val" id="sTotal">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">净输入</div>
+          <div class="stat-val" style="color:var(--cyan)" id="sInput">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">真实输出</div>
+          <div class="stat-val" style="color:#FF78B8" id="sOutput">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">本场新增</div>
+          <div class="stat-val" style="color:var(--amber)" id="sDelta">+0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Module Visibility -->
+    <section class="panel">
+      <div class="panel-title"><span>画面模块开关</span></div>
+      <div class="switches">
+        <label class="switch-card"><span>Token 统计卡</span><input type="checkbox" id="modToken" /></label>
+        <label class="switch-card"><span>直播标题 & 当前任务</span><input type="checkbox" id="modStreamInfo" /></label>
+        <label class="switch-card"><span>本场进度清单</span><input type="checkbox" id="modRoadmap" /></label>
+        <label class="switch-card"><span>直播互动提示卡</span><input type="checkbox" id="modInteract" /></label>
+      </div>
+    </section>
+
+    <!-- Stream Info Editor -->
+    <section class="panel">
+      <div class="panel-title"><span>本场介绍 & 互动提示</span></div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="fTitle">直播标题</label>
+          <input id="fTitle" type="text" placeholder="如：乐聚互动 · Build in Public" />
+        </div>
+        <div class="field">
+          <label for="fSubtitle">副标题 / 简介</label>
+          <input id="fSubtitle" type="text" placeholder="如：AI 实时共创多屏现场互动平台" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="fTaskTag">当前任务小标签</label>
+          <input id="fTaskTag" type="text" placeholder="NOW BUILDING" />
+        </div>
+        <div class="field">
+          <label for="fCurrentTask">当前正在做（高亮展示）</label>
+          <input id="fCurrentTask" type="text" placeholder="如：开发多数派获胜题" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="fInteractTitle">互动模块标题</label>
+          <input id="fInteractTitle" type="text" placeholder="直播互动" />
+        </div>
+        <div class="field">
+          <label for="fFooterTag">底部角标文字</label>
+          <input id="fFooterTag" type="text" placeholder="开源共创 · 乐聚多屏互动平台" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="fInteractPrompt">互动引导语 / 公告</label>
+        <textarea id="fInteractPrompt" placeholder="弹幕扣 1 看大屏效果，欢迎直接提你想加的聚会小游戏！"></textarea>
+      </div>
+    </section>
+
+    <!-- Checklist Editor -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>本场进度清单（勾选即刻同步）</span>
+        <button class="btn" id="addTaskBtn" type="button">+ 新增一项</button>
+      </div>
+      <div class="task-editor-list" id="taskEditorList"></div>
+      <div class="actions-bar">
+        <span class="sub">提示：勾选完成状态或点击保存，所有直播画面会立即更新。</span>
+        <button class="btn btn-primary" id="saveBtn" type="button">保存并实时推送到 HUD</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function fmtCompact(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      return String(n);
+    }
+
+    let state = null;
+    const taskEditorListEl = document.getElementById("taskEditorList");
+
+    function renderTaskRows() {
+      taskEditorListEl.innerHTML = "";
+      (state.tasks || []).forEach((t, idx) => {
+        const row = document.createElement("div");
+        row.className = "task-row";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!t.done;
+        cb.addEventListener("change", () => {
+          state.tasks[idx].done = cb.checked;
+          pushState("已更新进度勾选");
+        });
+
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.value = t.text;
+        inp.placeholder = "输入进度项...";
+        inp.addEventListener("input", () => {
+          state.tasks[idx].text = inp.value;
+        });
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn btn-danger";
+        del.textContent = "删";
+        del.addEventListener("click", () => {
+          state.tasks.splice(idx, 1);
+          renderTaskRows();
+          pushState("已删除清单项");
+        });
+
+        row.appendChild(cb);
+        row.appendChild(inp);
+        row.appendChild(del);
+        taskEditorListEl.appendChild(row);
+      });
+    }
+
+    function fillForm(st) {
+      state = JSON.parse(JSON.stringify(st));
+      document.getElementById("fTitle").value = state.title || "";
+      document.getElementById("fSubtitle").value = state.subtitle || "";
+      document.getElementById("fTaskTag").value = state.taskTag || "";
+      document.getElementById("fCurrentTask").value = state.currentTask || "";
+      document.getElementById("fInteractTitle").value = state.interactTitle || "";
+      document.getElementById("fInteractPrompt").value = state.interactPrompt || "";
+      document.getElementById("fFooterTag").value = state.footerTag || "";
+      document.getElementById("modToken").checked = state.modules?.token !== false;
+      document.getElementById("modStreamInfo").checked = state.modules?.streamInfo !== false;
+      document.getElementById("modRoadmap").checked = state.modules?.roadmap !== false;
+      document.getElementById("modInteract").checked = state.modules?.interact !== false;
+      renderTaskRows();
+    }
+
+    function collectForm() {
+      return {
+        title: document.getElementById("fTitle").value,
+        subtitle: document.getElementById("fSubtitle").value,
+        taskTag: document.getElementById("fTaskTag").value,
+        currentTask: document.getElementById("fCurrentTask").value,
+        interactTitle: document.getElementById("fInteractTitle").value,
+        interactPrompt: document.getElementById("fInteractPrompt").value,
+        footerTag: document.getElementById("fFooterTag").value,
+        tasks: (state?.tasks || []).filter((t) => String(t.text || "").trim()),
+        modules: {
+          token: document.getElementById("modToken").checked,
+          streamInfo: document.getElementById("modStreamInfo").checked,
+          roadmap: document.getElementById("modRoadmap").checked,
+          interact: document.getElementById("modInteract").checked,
+        },
+      };
+    }
+
+    async function pushState(msg = "已实时同步到直播 HUD") {
+      const payload = collectForm();
+      const res = await fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) showToast(msg);
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", () => pushState());
+
+    ["modToken", "modStreamInfo", "modRoadmap", "modInteract"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => pushState("已更新模块显示"));
+    });
+
+    document.getElementById("addTaskBtn").addEventListener("click", () => {
+      if (!state) return;
+      state.tasks.push({ text: "新任务项", done: false });
+      renderTaskRows();
+      const inputs = taskEditorListEl.querySelectorAll('input[type="text"]');
+      inputs[inputs.length - 1]?.focus();
+      inputs[inputs.length - 1]?.select();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/reset-stream-delta", { method: "POST" });
+      if (res.ok) showToast("已归零本场新增与计时");
+    });
+
+    function updateMetrics(s) {
+      document.getElementById("sTotal").textContent = fmtCompact(Number(s.totalTokens || 0));
+      document.getElementById("sInput").textContent = fmtCompact(Number(s.inputTokens || 0));
+      document.getElementById("sOutput").textContent = fmtCompact(Number(s.outputTokens || 0));
+      document.getElementById("sDelta").textContent = `+${fmtCompact(Number(s.streamDelta || 0))}`;
+    }
+
+    fetch("/api/stats")
+      .then((r) => r.json())
+      .then((s) => {
+        updateMetrics(s);
+        if (s.streamState) fillForm(s.streamState);
+      });
+
+    const es = new EventSource("/events");
+    es.onmessage = (ev) => {
+      try {
+        updateMetrics(JSON.parse(ev.data));
+      } catch {}
+    };
+  </script>
+</body>
+</html>

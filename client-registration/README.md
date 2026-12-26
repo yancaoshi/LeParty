@@ -1,3 +1,5 @@
-# client-registration
+# client-registration（注册端）
 
-占位目录，规划阶段。独立的"注册端"，可本地部署，也可提前发布到公网。参见 ../docs/ARCHITECTURE.md 第 2 节。
+独立报名：账号、资料、照片上传裁剪；可单独部署。
+
+Vue 3 + Vite。在仓库根目录运行 `npm run build`。总体说明见 `../README.md`。

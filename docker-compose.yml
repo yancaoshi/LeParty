@@ -1,0 +1,42 @@
+# Future multi-instance container deployment template.
+# Each instance gets its own BASE_PATH subpath and persistent host data volume (SQLite + uploaded photos).
+# Build once, reuse the exact same image across any subpath (/party30, /partytest, etc.).
+
+# Staff passwords: set PARTY30_ADMIN_PASSWORD etc. in .env next to this file.
+# When unset, random passwords are printed once in the container log.
+
+services:
+  party30:
+    build: .
+    image: partylive:latest
+    container_name: partylive-party30
+    restart: unless-stopped
+    environment:
+      PORT: "33333"
+      STRICT_PORT: "1"
+      BASE_PATH: "/party30"
+      # Set to "1" when ECS is only used for pre-registration + admin audit/export;
+      # set to "0" to also expose /screen, /host, /play under /party30/.
+      REGISTRATION_ONLY: "1"
+      ADMIN_DEFAULT_PASSWORD: "${PARTY30_ADMIN_PASSWORD:-}"
+      HOST_DEFAULT_PASSWORD: "${PARTY30_HOST_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:33330:33333"
+    volumes:
+      - ./data/party30:/app/server/data
+
+  partytest:
+    image: partylive:latest
+    container_name: partylive-partytest
+    restart: unless-stopped
+    environment:
+      PORT: "33333"
+      STRICT_PORT: "1"
+      BASE_PATH: "/partytest"
+      REGISTRATION_ONLY: "0"
+      ADMIN_DEFAULT_PASSWORD: "${PARTYTEST_ADMIN_PASSWORD:-}"
+      HOST_DEFAULT_PASSWORD: "${PARTYTEST_HOST_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:33331:33333"
+    volumes:
+      - ./data/partytest:/app/server/data

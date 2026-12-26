@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>PartyLive 大屏端（最小闭环）</title>
+<link rel="stylesheet" href="/shared/theme-redgold.css">
+</head>
+<body>
+<div id="idle">
+  <div class="pl-particle" style="left:12%;width:4px;height:4px;animation-duration:7s;animation-delay:0s;--drift:10px;"></div>
+  <div class="pl-particle" style="left:28%;width:3px;height:3px;animation-duration:9s;animation-delay:1.5s;--drift:-16px;"></div>
+  <div class="pl-particle" style="left:46%;width:5px;height:5px;animation-duration:8s;animation-delay:3s;--drift:24px;"></div>
+  <div class="pl-particle" style="left:63%;width:3px;height:3px;animation-duration:6.5s;animation-delay:.8s;--drift:-8px;"></div>
+  <div class="pl-particle" style="left:78%;width:4px;height:4px;animation-duration:7.8s;animation-delay:2.2s;--drift:14px;"></div>
+  <div class="pl-particle" style="left:88%;width:3px;height:3px;animation-duration:9.4s;animation-delay:4s;--drift:-18px;"></div>
+  <span>等待活动开始…</span>
+</div>
+<div id="quiz">
+  <div id="titleZone"><span id="titleText"></span></div>
+  <div id="optionsZone"></div>
+  <div id="statusZone">
+    <div><div class="big" id="answeredBig">0</div><div class="label">已作答人数</div></div>
+    <div><div class="big" id="statusBig">进行中</div><div class="label">状态</div></div>
+  </div>
+</div>
+<div id="leaderboard">
+  <h2>本题排行榜</h2>
+  <div id="lbRows"></div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const sessionId = params.get("session");
+
+function show(id) {
+  ["idle", "quiz", "leaderboard"].forEach((x) => {
+    document.getElementById(x).style.display = x === id ? "flex" : "none";
+  });
+}
+
+function renderStage(stage) {
+  document.getElementById("titleText").textContent = stage.title;
+  const zone = document.getElementById("optionsZone");
+  zone.innerHTML = "";
+  stage.options.forEach((o) => {
+    const div = document.createElement("div");
+    div.className = "option";
+    div.dataset.optionId = o.id;
+    div.textContent = o.label;
+    zone.appendChild(div);
+  });
+  document.getElementById("statusBig").textContent = "进行中";
+  document.getElementById("answeredBig").textContent = "0";
+  show("quiz");
+}
+
+if (sessionId) {
+  const socket = io();
+  socket.on("connect", () => {
+    socket.emit("session:join", { sessionId, role: "screen" }, (resp) => {
+      if (resp?.ok && resp.currentStage) {
+        renderStage(resp.currentStage);
+        document.getElementById("answeredBig").textContent = resp.answeredCount;
+      }
+    });
+  });
+
+  socket.on("stage:opened", (stage) => renderStage(stage));
+
+  socket.on("answer:progress", ({ answeredCount }) => {
+    document.getElementById("answeredBig").textContent = answeredCount;
+  });
+
+  socket.on("stage:closed", () => {
+    document.getElementById("statusBig").textContent = "已截止";
+  });
+
+  socket.on("stage:settled", ({ correctOptionId, correctCount, leaderboard }) => {
+    document.querySelectorAll("#optionsZone .option").forEach((el) => {
+      if (el.dataset.optionId === correctOptionId) el.classList.add("correct");
+    });
+    document.getElementById("statusBig").textContent = `答对 ${correctCount} 人`;
+
+    const rows = document.getElementById("lbRows");
+    rows.innerHTML = "";
+    leaderboard.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "lb-row";
+      row.innerHTML = `<div class="lb-rank">${i + 1}</div><div class="lb-name">${p.display_name}</div><div class="lb-score">${p.total_score} 分</div>`;
+      rows.appendChild(row);
+    });
+    setTimeout(() => show("leaderboard"), 2500);
+  });
+} else {
+  document.getElementById("idle").querySelector("span").textContent = "URL 需要带 ?session=ID";
+}
+</script>
+</body>
+</html>

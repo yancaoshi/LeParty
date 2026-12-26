@@ -1,3 +1,5 @@
-# client-host
+# client-host（主持人端）
 
-占位目录，规划阶段。"主持人/现场播控端"，与 client-admin（预先设置端）分离。参见 ../docs/ARCHITECTURE.md 第 1、8 节。
+手机播控：选阶段、开始/结束/结算、配对游戏设置、手动加分、随机点名、抽奖、排行榜与弹幕切换。连点三下左上角图标进入彩排模式。
+
+Vue 3 + Vite。在仓库根目录运行 `npm run build`。总体说明见 `../README.md`。

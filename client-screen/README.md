@@ -1,3 +1,5 @@
-# client-screen
+# client-screen（大屏端）
 
-占位目录，规划阶段。后续用 Vue3 + Vite 搭建，参见 ../docs/ARCHITECTURE.md。
+投影展示：待机、扫码、轮播、答题、游戏播报、抽奖、排行榜、弹幕。抽奖物理模拟在 `src/lottery/`。
+
+Vue 3 + Vite。在仓库根目录运行 `npm run build`。总体说明见 `../README.md`。

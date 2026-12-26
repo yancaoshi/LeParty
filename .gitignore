@@ -1,6 +1,27 @@
 node_modules/
 dist/
 .DS_Store
-*.sqlite
-*.sqlite-journal
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+/pid
+*.log
+
+# 运行数据：数据库、报名照片、日志，绝不入库
+/server/data/
+/data/
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.bak
+party30-backup-*.tar.gz
+
+# Token HUD 运行产物
+/tools/token-hud/out/
+/tools/token-hud/state.json
+
+# 第三方技能文件，仅本地使用，不随仓库分发
+/.agents/skills/frontend-design/
+/.agents/skills/web-design-guidelines/

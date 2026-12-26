@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>PartyLive 管理端（最小闭环）</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  fieldset { margin-bottom: 24px; }
+  label { display: block; margin-top: 8px; }
+  input[type=text], input[type=number] { width: 100%; box-sizing: border-box; padding: 6px; margin-top: 2px; }
+  .option-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .option-row input[type=text] { flex: 1; }
+  button { padding: 8px 16px; margin-top: 10px; cursor: pointer; }
+  #sessionInfo { background: #f0f0f0; padding: 12px; border-radius: 6px; }
+  #sessionInfo a { display: block; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  td, th { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+</style>
+</head>
+<body>
+<h1>PartyLive 管理端（最小闭环版）</h1>
+<p style="color:#888">只做答题流程的创建，游戏/抽奖/弹幕/注册等见 docs/ 规划文档，尚未实现。</p>
+
+<fieldset>
+  <legend>1. 创建活动（session）</legend>
+  <label>活动名称 <input id="sessionName" type="text" placeholder="例如：XX同学聚会"></label>
+  <button id="createSessionBtn">创建</button>
+  <div id="sessionInfo" style="display:none; margin-top: 12px;"></div>
+</fieldset>
+
+<fieldset id="stageFieldset" style="display:none">
+  <legend>2. 添加答题题目</legend>
+  <label>题干 <input id="stageTitle" type="text" placeholder="例如：我们班第一次春游去的是哪里？"></label>
+  <div id="optionsContainer"></div>
+  <button id="addOptionBtn" type="button">+ 添加选项</button>
+  <label>正确选项 <select id="correctOptionSelect"></select></label>
+  <label>答对得分 <input id="correctPoints" type="number" value="10"></label>
+  <button id="addStageBtn">添加题目</button>
+</fieldset>
+
+<fieldset id="stageListFieldset" style="display:none">
+  <legend>3. 已添加的题目</legend>
+  <table id="stageTable"><thead><tr><th>#</th><th>题干</th><th>选项</th></tr></thead><tbody></tbody></table>
+</fieldset>
+
+<script>
+let sessionId = null;
+let optionCount = 0;
+
+function addOptionRow(label = "") {
+  optionCount += 1;
+  const id = "opt" + optionCount;
+  const row = document.createElement("div");
+  row.className = "option-row";
+  row.dataset.optionId = id;
+  row.innerHTML = `<input type="text" value="${label}" placeholder="选项内容"> <span style="color:#888">${id}</span>`;
+  document.getElementById("optionsContainer").appendChild(row);
+  refreshCorrectOptionSelect();
+}
+
+function refreshCorrectOptionSelect() {
+  const select = document.getElementById("correctOptionSelect");
+  select.innerHTML = "";
+  document.querySelectorAll("#optionsContainer .option-row").forEach((row) => {
+    const opt = document.createElement("option");
+    opt.value = row.dataset.optionId;
+    const text = row.querySelector("input").value || row.dataset.optionId;
+    opt.textContent = text;
+    select.appendChild(opt);
+  });
+}
+
+document.getElementById("addOptionBtn").addEventListener("click", () => addOptionRow());
+document.getElementById("optionsContainer").addEventListener("input", refreshCorrectOptionSelect);
+
+addOptionRow("");
+addOptionRow("");
+
+document.getElementById("createSessionBtn").addEventListener("click", async () => {
+  const name = document.getElementById("sessionName").value.trim();
+  if (!name) return alert("请输入活动名称");
+  const res = await fetch("/api/sessions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const data = await res.json();
+  if (!res.ok) return alert("创建失败：" + (data.error || res.status));
+  sessionId = data.id;
+  const info = document.getElementById("sessionInfo");
+  info.style.display = "block";
+  info.innerHTML = `
+    <div>活动已创建，ID：<code>${sessionId}</code></div>
+    <a href="/host/?session=${sessionId}" target="_blank">打开主持人端</a>
+    <a href="/screen/?session=${sessionId}" target="_blank">打开大屏端</a>
+    <a href="/play/?session=${sessionId}" target="_blank">打开观众端</a>
+  `;
+  document.getElementById("stageFieldset").style.display = "block";
+  document.getElementById("stageListFieldset").style.display = "block";
+});
+
+document.getElementById("addStageBtn").addEventListener("click", async () => {
+  if (!sessionId) return alert("请先创建活动");
+  const title = document.getElementById("stageTitle").value.trim();
+  const options = Array.from(document.querySelectorAll("#optionsContainer .option-row")).map((row) => ({
+    id: row.dataset.optionId,
+    label: row.querySelector("input").value.trim(),
+  }));
+  if (!title || options.some((o) => !o.label)) return alert("请填写完整的题干和选项");
+  const correctOptionId = document.getElementById("correctOptionSelect").value;
+  const correctPoints = Number(document.getElementById("correctPoints").value) || 10;
+
+  const res = await fetch(`/api/sessions/${sessionId}/stages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, options, correctOptionId, correctPoints }),
+  });
+  const data = await res.json();
+  if (!res.ok) return alert("添加失败：" + (data.error || res.status));
+
+  const tbody = document.querySelector("#stageTable tbody");
+  const row = document.createElement("tr");
+  row.innerHTML = `<td>${tbody.children.length + 1}</td><td>${title}</td><td>${options.map((o) => o.label).join(" / ")}</td>`;
+  tbody.appendChild(row);
+
+  document.getElementById("stageTitle").value = "";
+  document.querySelectorAll("#optionsContainer .option-row input").forEach((i) => (i.value = ""));
+});
+</script>
+</body>
+</html>

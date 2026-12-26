@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PartyLive 观众端（最小闭环）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #111318; color: #eee; min-height: 100vh; box-sizing: border-box; }
+  #joinBox input { width: 100%; box-sizing: border-box; padding: 14px; font-size: 18px; border-radius: 8px; border: none; margin-top: 10px; }
+  #joinBox button, #submitBtn { width: 100%; padding: 16px; font-size: 18px; font-weight: 700; border: none; border-radius: 8px; margin-top: 12px; background: #2e7d32; color: #fff; cursor: pointer; }
+  #topBar { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #2a2d35; margin-bottom: 16px; }
+  #waiting { text-align: center; color: #666; font-size: 20px; margin-top: 60px; }
+  #titleText { font-size: 24px; font-weight: 700; margin-bottom: 20px; text-align: center; }
+  .option-btn { display: block; width: 100%; padding: 20px; font-size: 20px; font-weight: 700; border-radius: 12px; border: 3px solid #3b4a6b; background: #27324a; color: #d7e0ff; margin-bottom: 14px; cursor: pointer; }
+  .option-btn.selected { border-color: #4caf50; background: #1f4a28; color: #baf0c2; }
+  .option-btn.correct { border-color: #4caf50; background: #1f4a28; }
+  .option-btn.wrong { border-color: #c62828; background: #3a1c1c; }
+  #submitted { text-align: center; color: #8fe29a; font-size: 18px; margin-top: 16px; }
+  #result { text-align: center; font-size: 20px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div id="joinBox">
+  <h2>加入活动</h2>
+  <input id="displayName" type="text" placeholder="输入你的昵称">
+  <button id="joinBtn">加入</button>
+</div>
+
+<div id="main" style="display:none">
+  <div id="topBar"><span id="meName"></span><span id="myScore">0 分</span></div>
+  <div id="waiting">等待题目开始…</div>
+  <div id="quizArea" style="display:none">
+    <div id="titleText"></div>
+    <div id="optionsArea"></div>
+    <div id="submitted" style="display:none">已提交，等待结果…</div>
+    <div id="result" style="display:none"></div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const sessionId = params.get("session");
+if (!sessionId) document.body.innerHTML = "<p style='color:#e57373'>URL 需要带 ?session=ID</p>";
+
+const storageKey = `partylive:${sessionId}:participant`;
+let participantId = null;
+let displayName = null;
+let socket = null;
+let currentStage = null;
+let selectedOptionId = null;
+let hasSubmitted = false;
+
+function uuid() {
+  return crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random()}`;
+}
+
+function connectSocket() {
+  socket = io();
+  socket.on("connect", () => {
+    socket.emit("session:join", { sessionId, role: "audience", participantId }, (resp) => {
+      if (!resp?.ok) return alert("加入失败：" + resp?.error);
+      if (resp.currentStage) renderStage(resp.currentStage);
+    });
+  });
+  socket.on("stage:opened", (stage) => renderStage(stage));
+  socket.on("stage:closed", () => {
+    document.querySelectorAll(".option-btn").forEach((b) => (b.disabled = true));
+  });
+  socket.on("stage:settled", ({ correctOptionId, leaderboard }) => {
+    document.querySelectorAll(".option-btn").forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.optionId === correctOptionId) b.classList.add("correct");
+      else if (b.dataset.optionId === selectedOptionId) b.classList.add("wrong");
+    });
+    const me = leaderboard.find((p) => p.id === participantId);
+    if (me) document.getElementById("myScore").textContent = `${me.total_score} 分`;
+    const resultEl = document.getElementById("result");
+    resultEl.style.display = "block";
+    resultEl.textContent =
+      selectedOptionId === correctOptionId ? "回答正确！" : "本题未答对";
+  });
+}
+
+function renderStage(stage) {
+  currentStage = stage;
+  selectedOptionId = null;
+  hasSubmitted = false;
+  document.getElementById("waiting").style.display = "none";
+  document.getElementById("quizArea").style.display = "block";
+  document.getElementById("submitted").style.display = "none";
+  document.getElementById("result").style.display = "none";
+  document.getElementById("titleText").textContent = stage.title;
+  const area = document.getElementById("optionsArea");
+  area.innerHTML = "";
+  stage.options.forEach((o) => {
+    const btn = document.createElement("button");
+    btn.className = "option-btn";
+    btn.dataset.optionId = o.id;
+    btn.textContent = o.label;
+    btn.addEventListener("click", () => submitAnswer(o.id));
+    area.appendChild(btn);
+  });
+}
+
+function submitAnswer(optionId) {
+  if (hasSubmitted) return;
+  selectedOptionId = optionId;
+  document.querySelectorAll(".option-btn").forEach((b) => {
+    b.classList.toggle("selected", b.dataset.optionId === optionId);
+    b.disabled = true;
+  });
+  socket.emit(
+    "answer:submit",
+    {
+      sessionId,
+      stageId: currentStage.id,
+      participantId,
+      selectedOptionId: optionId,
+      submissionId: uuid(),
+    },
+    (resp) => {
+      if (resp?.accepted) {
+        hasSubmitted = true;
+        document.getElementById("submitted").style.display = "block";
+      } else if (resp?.conflict) {
+        alert("检测到你之前已经提交过不同的答案，以最早记录为准");
+      } else {
+        alert("提交失败：" + (resp?.error || "unknown"));
+        document.querySelectorAll(".option-btn").forEach((b) => (b.disabled = false));
+      }
+    }
+  );
+}
+
+document.getElementById("joinBtn").addEventListener("click", async () => {
+  const name = document.getElementById("displayName").value.trim();
+  if (!name) return alert("请输入昵称");
+  const res = await fetch(`/api/sessions/${sessionId}/join`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ displayName: name }),
+  });
+  const data = await res.json();
+  if (!res.ok) return alert("加入失败：" + (data.error || res.status));
+  participantId = data.id;
+  displayName = data.displayName;
+  localStorage.setItem(storageKey, JSON.stringify({ participantId, displayName }));
+  document.getElementById("joinBox").style.display = "none";
+  document.getElementById("main").style.display = "block";
+  document.getElementById("meName").textContent = displayName;
+  connectSocket();
+});
+
+// Resume a previous join on this device (manual-resync friendly: same
+// participantId means the server can recognize a retried/duplicate answer).
+if (sessionId) {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    participantId = parsed.participantId;
+    displayName = parsed.displayName;
+    document.getElementById("joinBox").style.display = "none";
+    document.getElementById("main").style.display = "block";
+    document.getElementById("meName").textContent = displayName;
+    connectSocket();
+  }
+}
+</script>
+</body>
+</html>

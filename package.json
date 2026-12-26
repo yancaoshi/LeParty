@@ -1,8 +1,10 @@
 {
   "name": "partylive",
   "private": true,
-  "version": "0.0.1",
-  "description": "聚会实时互动系统：内容展示 + 实时答题积分 + 互动游戏积分",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "description": "乐聚互动 · 乐聚多屏互动平台 (LeParty Multi-Screen Live Interactive Platform)：实时答题、互动游戏、抽奖、弹幕与报名审核",
+  "type": "module",
   "workspaces": [
     "server",
     "client-registration",
@@ -12,6 +14,36 @@
     "client-audience"
   ],
   "scripts": {
-    "dev:server": "npm run dev -w server"
+    "dev:server": "npm run dev -w server",
+    "start": "node --env-file-if-exists=.env server/src/index.js",
+    "hud": "node tools/token-hud/server.mjs",
+    "build:screen": "vite build client-screen",
+    "build:host": "vite build client-host",
+    "build:audience": "vite build client-audience",
+    "build:admin": "vite build client-admin",
+    "build:registration": "vite build client-registration",
+    "build": "npm run build:screen && npm run build:host && npm run build:audience && npm run build:admin && npm run build:registration",
+    "test:registration": "node --test server/tests/registration.test.mjs",
+    "test:majority": "node --test server/tests/majority-choice.test.mjs",
+    "test:mutual": "node --test server/tests/mutual-pick.test.mjs",
+    "test:logo": "node --test server/tests/event-logo.test.mjs",
+    "test:rules": "node --test server/tests/ledger-replay-lottery.test.mjs",
+    "test:staff": "node --test server/tests/staff-bootstrap.test.mjs",
+    "test:smoke": "node --env-file-if-exists=.env server/scripts/smoke-test-full.mjs",
+    "test:smoke:quiz": "node server/scripts/smoke-test-quiz.mjs",
+    "test:load": "node --env-file-if-exists=.env test-load/run-load-test.mjs"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.3",
+    "howler": "^2.2.4",
+    "lucide-vue-next": "^0.469.0",
+    "socket.io-client": "^4.8.4",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "tailwindcss": "^4.0.9",
+    "vite": "^6.2.0"
   }
 }

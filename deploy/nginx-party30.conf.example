@@ -1,0 +1,49 @@
+# Paste these location blocks inside your existing ECS Nginx `server { ... }` block (HTTPS 443 recommended).
+# Notice: proxy_pass has NO trailing slash so Express receives the full /party30/... path matching BASE_PATH=/party30.
+
+# ---- /party30 (Official event instance) ----
+location = /party30 {
+    return 301 $scheme://$http_host/party30/;
+}
+
+location /party30/ {
+    proxy_pass http://127.0.0.1:33330;
+    proxy_http_version 1.1;
+
+    # Required for Socket.IO WebSocket connections
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+
+    # Preserve original domain and scheme for QR code generation
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Allow 512x512+ base64/multipart photo uploads (and batch import bundles)
+    client_max_body_size 30m;
+    proxy_read_timeout 120s;
+}
+
+# ---- /partytest (Optional public sandbox / demo instance) ----
+location = /partytest {
+    return 301 $scheme://$http_host/partytest/;
+}
+
+location /partytest/ {
+    proxy_pass http://127.0.0.1:33331;
+    proxy_http_version 1.1;
+
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    client_max_body_size 30m;
+    proxy_read_timeout 120s;
+}

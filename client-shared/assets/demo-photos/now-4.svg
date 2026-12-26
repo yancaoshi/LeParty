@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+    <defs>
+      <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#D97706"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="320" fill="url(#g2)"/>
+    <circle cx="160" cy="135" r="88" fill="#FFFFFF" fill-opacity="0.14"/>
+    <text x="160" y="152" font-size="112" text-anchor="middle" dominant-baseline="middle">🧑🏻‍🍳</text>
+    <rect x="44" y="236" width="232" height="44" rx="14" fill="#0F172A" fill-opacity="0.72"/>
+    <text x="160" y="264" fill="#FFFFFF" font-size="24" font-weight="bold" font-family="sans-serif" text-anchor="middle">王磊 · 2026 现场</text>
+  </svg>

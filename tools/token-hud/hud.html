@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>乐聚互动 · Build in Public HUD</title>
+  <style>
+    :root {
+      --bg-glass: rgba(11, 16, 31, 0.86);
+      --bg-glass-soft: rgba(15, 22, 42, 0.82);
+      --border: rgba(148, 175, 224, 0.20);
+      --border-strong: rgba(148, 175, 224, 0.36);
+      --text: #F5F7FF;
+      --text-soft: #DCE4F5;
+      --muted: #95A5C6;
+      --coral: #F56A4D;
+      --magenta: #E83E8C;
+      --cyan: #38D9F5;
+      --amber: #FBBF54;
+      --emerald: #34D399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: transparent;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      overflow-x: hidden;
+    }
+
+    body.dark-bg {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(245, 106, 77, 0.16), transparent 46%),
+        radial-gradient(circle at 86% 85%, rgba(56, 217, 245, 0.14), transparent 50%),
+        #070B16;
+    }
+
+    /* ---------- FLUID SINGLE-COLUMN STACK ---------- */
+    .stage {
+      width: 100%;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      container-type: inline-size;
+      container-name: hud;
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      border-radius: 18px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    body.style-card .card {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    body.style-card .card:hover {
+      border-color: rgba(148, 175, 224, 0.34);
+    }
+
+    body.style-card .card.dragging {
+      cursor: grabbing;
+      z-index: 800;
+      border-color: rgba(56, 217, 245, 0.65);
+      box-shadow:
+        0 22px 48px rgba(0, 0, 0, 0.68),
+        0 0 0 1px rgba(56, 217, 245, 0.35);
+      opacity: 0.96;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    /* Subtle top-center drag pill hint on hover in stack mode */
+    .drag-pill {
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 28px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    body.style-card .card:hover .drag-pill,
+    body.style-card .card.dragging .drag-pill {
+      opacity: 1;
+    }
+
+    .card.hidden {
+      display: none !important;
+    }
+
+    /* Inset Disco Prism hairline neatly inside rounded corners */
+    .token-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18px;
+      right: 18px;
+      height: 2.5px;
+      border-radius: 0 0 999px 999px;
+      background: linear-gradient(90deg, var(--coral) 0%, var(--magenta) 48%, var(--cyan) 100%);
+      opacity: 0.92;
+      pointer-events: none;
+    }
+
+    .token-card {
+      padding: 15px 15px 13px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 9px rgba(232, 62, 140, 0.55));
+    }
+
+    .brand-meta {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: clamp(12px, 3.4cqw, 14px);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--cyan);
+      opacity: 0.9;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 74px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #CBD5E1;
+      transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .live-pill.active {
+      background: rgba(232, 62, 140, 0.18);
+      border-color: rgba(232, 62, 140, 0.45);
+      color: #FFD2E5;
+    }
+
+    .live-pill.active .live-dot {
+      background: var(--coral);
+      box-shadow: 0 0 10px var(--magenta);
+      animation: pulseDot 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.58; }
+    }
+
+    /* Compact mode-switcher button right beside LIVE */
+    .mode-trigger {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.65;
+      transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mode-trigger:hover,
+    .mode-trigger.open {
+      opacity: 1;
+      background: rgba(56, 217, 245, 0.16);
+      border-color: rgba(56, 217, 245, 0.45);
+      color: var(--text);
+    }
+
+    /* Top-level portal menu directly on <body> so no card can EVER cover it */
+    .mode-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 218px;
+      padding: 6px;
+      border-radius: 14px;
+      background: rgba(11, 16, 32, 0.97);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72);
+      z-index: 99999;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mode-menu.open {
+      display: flex;
+    }
+
+    .menu-section {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 5px 8px 3px;
+    }
+
+    .menu-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text-soft);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 9px;
+      border-radius: 9px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .menu-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+    }
+
+    .menu-item.active {
+      background: linear-gradient(135deg, rgba(245, 106, 77, 0.22), rgba(232, 62, 140, 0.24));
+      color: #FFFFFF;
+    }
+
+    .menu-check {
+      font-size: 11px;
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    .menu-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 4px 4px;
+    }
+
+    /* Hero Token Number */
+    .hero-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .hero-left {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hero-num {
+      font-size: clamp(24px, 8.8cqw, 36px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(180deg, #FFFFFF 20%, #D9E6FF 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 10px rgba(56, 217, 245, 0.2));
+    }
+
+    .hero-unit {
+      font-size: clamp(10px, 2.8cqw, 12px);
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+
+    .delta-float {
+      font-size: 12px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(245, 106, 77, 0.28), rgba(232, 62, 140, 0.34));
+      border: 1px solid rgba(245, 106, 77, 0.55);
+      color: #FFE4B5;
+      opacity: 0;
+      transform: translateY(5px) scale(0.94);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .delta-float.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Sparkline */
+    .sparkline {
+      height: 20px;
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      margin-bottom: 10px;
+      padding: 0 1px;
+    }
+
+    .spark-bar {
+      flex: 1;
+      min-height: 3px;
+      border-radius: 3px 3px 1px 1px;
+      background: linear-gradient(180deg, var(--cyan) 0%, rgba(56, 217, 245, 0.28) 100%);
+      transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: height;
+    }
+
+    .spark-bar.latest {
+      background: linear-gradient(180deg, var(--coral) 0%, var(--magenta) 100%);
+      box-shadow: 0 0 8px rgba(232, 62, 140, 0.5);
+    }
+
+    /* Split Input / Output + Stream Delta + Turns */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px 6px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-val {
+      font-size: clamp(12px, 3.2cqw, 13.5px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .metric-val.cyan { color: var(--cyan); }
+    .metric-val.pink { color: #FF78B8; }
+    .metric-val.amber { color: var(--amber); }
+
+    /* ---------- MODULE 2: STREAM INFO & CURRENT TASK ---------- */
+    .info-card {
+      padding: 13px 15px 13px 17px;
+      background: var(--bg-glass-soft);
+    }
+
+    .info-card::before {
+      content: "";
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      left: 4px;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--coral), var(--magenta));
+      pointer-events: none;
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .stream-title {
+      font-size: clamp(14px, 4cqw, 16px);
+      font-weight: 800;
+      line-height: 1.3;
+      color: #FFFFFF;
+    }
+
+    .timer-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--amber);
+      background: rgba(251, 191, 84, 0.12);
+      border: 1px solid rgba(251, 191, 84, 0.28);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .stream-subtitle {
+      font-size: clamp(11.5px, 3cqw, 12.5px);
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .now-box {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(56, 217, 245, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .now-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      color: var(--cyan);
+    }
+
+    .now-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    .now-text {
+      font-size: clamp(12.5px, 3.3cqw, 13.5px);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    /* ---------- MODULE 3: COMPACT ROADMAP / PROGRESS ---------- */
+    .roadmap-card {
+      padding: 13px 15px 12px;
+      background: var(--bg-glass-soft);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .progress-badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--emerald);
+    }
+
+    .task-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: clamp(12px, 3.1cqw, 13px);
+      line-height: 1.38;
+      color: var(--text-soft);
+    }
+
+    .task-item.done {
+      color: var(--muted);
+    }
+
+    .task-item.done .task-text {
+      text-decoration: line-through;
+      opacity: 0.78;
+    }
+
+    .task-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+      margin-top: 1px;
+      border: 1px solid rgba(148, 175, 224, 0.3);
+      background: rgba(255, 255, 255, 0.04);
+      color: transparent;
+    }
+
+    .task-item.done .task-icon {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: var(--emerald);
+    }
+
+    .task-item.next .task-icon {
+      border-color: rgba(245, 106, 77, 0.7);
+      background: rgba(245, 106, 77, 0.16);
+      color: var(--coral);
+    }
+
+    /* ---------- MODULE 4: INTERACTION / AUDIENCE PROMPT ---------- */
+    .interact-card {
+      padding: 13px 15px 12px;
+      background: linear-gradient(145deg, rgba(245, 106, 77, 0.12), rgba(15, 22, 42, 0.88) 46%, rgba(56, 217, 245, 0.10));
+      border-color: rgba(245, 106, 77, 0.28);
+    }
+
+    .interact-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .interact-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #FFD2C8;
+    }
+
+    .interact-prompt {
+      font-size: clamp(12px, 3.2cqw, 13.5px);
+      font-weight: 600;
+      line-height: 1.5;
+      color: #F8FAFC;
+    }
+
+    .footer-tag {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ---------- CONTAINER RESPONSIVE BREAKPOINTS ---------- */
+    @container hud (max-width: 350px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .token-card, .info-card, .roadmap-card, .interact-card {
+        padding: 12px 12px;
+      }
+      .info-card {
+        padding-left: 14px;
+      }
+      .brand img {
+        width: 24px;
+        height: 24px;
+      }
+    }
+
+    @container hud (max-width: 265px) {
+      .brand-tag { display: none; }
+      .live-pill { min-width: 58px; padding: 3px 7px; font-size: 10px; }
+    }
+
+    /* ---------- MODE: SINGLE CARD ---------- */
+    body.style-single .info-card,
+    body.style-single .roadmap-card,
+    body.style-single .interact-card {
+      display: none !important;
+    }
+
+    /* ---------- MODE: BAR ---------- */
+    body.style-bar .info-card,
+    body.style-bar .roadmap-card,
+    body.style-bar .interact-card {
+      display: none !important;
+    }
+    body.style-bar .stage {
+      padding: 8px;
+    }
+    body.style-bar .token-card {
+      padding: 9px 14px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    body.style-bar .token-card::before { display: none; }
+    body.style-bar .top-row { margin: 0; flex: 0 1 auto; }
+    body.style-bar .brand-tag { display: none; }
+    body.style-bar .hero-row { margin: 0; }
+    body.style-bar .hero-num { font-size: 22px; }
+    body.style-bar .sparkline { display: none; }
+    body.style-bar .metrics-grid {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 0 0 0 12px;
+      border-top: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    body.style-bar .metric { flex-direction: row; align-items: baseline; gap: 4px; }
+
+    /* ---------- MODE: MINI ---------- */
+    body.style-mini .info-card,
+    body.style-mini .roadmap-card,
+    body.style-mini .interact-card,
+    body.style-mini .brand-tag,
+    body.style-mini .sparkline,
+    body.style-mini .metrics-grid {
+      display: none !important;
+    }
+    body.style-mini .token-card {
+      max-width: 280px;
+      padding: 12px 14px;
+      border-radius: 16px;
+    }
+    body.style-mini .top-row { margin-bottom: 6px; }
+    body.style-mini .hero-row { margin-bottom: 0; }
+    body.style-mini .hero-num { font-size: 26px; }
+
+    /* ---------- MODE: FULLSCREEN TRANSPARENT OVERLAY ---------- */
+    body.style-overlay {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    body.style-overlay .stage {
+      width: 100vw;
+      height: 100vh;
+      padding: 20px 24px;
+      position: relative;
+      display: block;
+    }
+    body.style-overlay .token-card {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      width: min(360px, 32vw);
+      z-index: 20;
+    }
+    body.style-overlay .roadmap-card {
+      position: fixed;
+      top: 228px;
+      right: 24px;
+      width: min(360px, 32vw);
+      z-index: 15;
+    }
+    body.style-overlay .info-card {
+      position: fixed;
+      left: 24px;
+      bottom: 20px;
+      width: min(560px, 52vw);
+      z-index: 15;
+    }
+    body.style-overlay .interact-card {
+      position: fixed;
+      right: 24px;
+      bottom: 20px;
+      width: min(360px, 36vw);
+      z-index: 15;
+    }
+
+    .overlay-hint {
+      display: none;
+    }
+    body.style-overlay.dark-bg .overlay-hint {
+      display: flex;
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      right: min(408px, calc(32vw + 48px));
+      bottom: 196px;
+      border: 1.5px dashed rgba(56, 217, 245, 0.30);
+      border-radius: 18px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: rgba(154, 168, 199, 0.78);
+      font-size: 14px;
+      line-height: 1.7;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay-hint">
+    <div>
+      <strong style="color:#F5F7FF;font-size:16px;">透明主画面区域（在 OBS 浏览器源中此处完全透明）</strong><br/>
+      在 OBS 里添加 1 个全屏「浏览器源」放在最顶层，中间会像透明 PNG 图层一样透出底下的副屏与摄像头，<br/>
+      四周的 Token 看板、进度清单和互动提示自动贴边显示。
+    </div>
+  </div>
+
+  <!-- Top-level popover menu directly inside <body> so it ALWAYS renders above every card -->
+  <div class="mode-menu" id="modeMenu">
+    <div class="menu-section">展示模式</div>
+    <button class="menu-item" data-mode="card" type="button"><span>侧栏多模块看板（默认）</span><span class="menu-check"></span></button>
+    <button class="menu-item" data-mode="single" type="button"><span>精简 Token 单卡</span><span class="menu-check"></span></button>
+    <button class="menu-item" data-mode="bar" type="button"><span>横条模式（顶部/底部）</span><span class="menu-check"></span></button>
+    <button class="menu-item" data-mode="mini" type="button"><span>迷你角标</span><span class="menu-check"></span></button>
+    <button class="menu-item" data-mode="overlay" type="button"><span>全屏透明 Overlay</span><span class="menu-check"></span></button>
+    <div class="menu-divider"></div>
+    <button class="menu-item" id="toggleBgBtn" type="button"><span>深色窗口背景</span><span class="menu-check" id="bgCheck"></span></button>
+    <button class="menu-item" id="resetOrderBtn" type="button"><span>恢复默认卡片顺序</span><span class="menu-check">⇅</span></button>
+    <button class="menu-item" id="resetStreamBtn" type="button"><span>归零「本场新增与计时」</span><span class="menu-check">↺</span></button>
+    <a class="menu-item" href="/control" target="_blank" rel="noopener"><span>打开实时直播控制台</span><span class="menu-check">↗</span></a>
+  </div>
+
+  <main class="stage" id="stage">
+    <!-- Module 1: Token HUD Card -->
+    <section class="card token-card" id="tokenCard" data-card-id="token">
+      <div class="drag-pill" aria-hidden="true"></div>
+      <div class="top-row">
+        <div class="brand">
+          <img src="/icon.png" alt="LeParty" width="28" height="28" />
+          <div class="brand-meta">
+            <div class="brand-title" id="projectName">乐聚互动 · LeParty</div>
+            <div class="brand-tag" id="badgeTag">BUILD IN PUBLIC</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <div class="live-pill" id="livePill">
+            <span class="live-dot"></span>
+            <span id="liveText">LIVE</span>
+          </div>
+          <button class="mode-trigger" id="modeTrigger" type="button" title="切换布局与控制" aria-label="切换布局与控制">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="2" width="5" height="5" rx="1"></rect>
+              <rect x="9" y="2" width="5" height="5" rx="1"></rect>
+              <rect x="2" y="9" width="5" height="5" rx="1"></rect>
+              <rect x="9" y="9" width="5" height="5" rx="1"></rect>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-row">
+        <div class="hero-left">
+          <div class="hero-num" id="heroNum">0</div>
+          <span class="hero-unit">TOKENS</span>
+        </div>
+        <div class="delta-float" id="deltaFloat">+0</div>
+      </div>
+
+      <div class="sparkline" id="sparkline"></div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <span class="metric-label">净输入</span>
+          <span class="metric-val cyan" id="inputVal">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">真实输出</span>
+          <span class="metric-val pink" id="outputVal">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">本场新增</span>
+          <span class="metric-val amber" id="streamDeltaVal">+0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">AI 轮次</span>
+          <span class="metric-val" id="turnsVal">0 轮</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Module 2: Stream Title & Current Task -->
+    <section class="card info-card" id="infoCard" data-card-id="streamInfo">
+      <div class="drag-pill" aria-hidden="true"></div>
+      <div class="info-header">
+        <div class="stream-title" id="streamTitle">乐聚互动 · Build in Public</div>
+        <div class="timer-pill" id="streamTimer">已播 00:00</div>
+      </div>
+      <div class="stream-subtitle" id="streamSubtitle">AI 实时共创多屏现场互动平台</div>
+      <div class="now-box">
+        <div class="now-tag"><span class="now-dot"></span><span id="taskTag">NOW BUILDING</span></div>
+        <div class="now-text" id="currentTask">开发多数派获胜题 & 优化直播看板</div>
+      </div>
+    </section>
+
+    <!-- Module 3: Live Progress Checklist -->
+    <section class="card roadmap-card" id="roadmapCard" data-card-id="roadmap">
+      <div class="drag-pill" aria-hidden="true"></div>
+      <div class="section-head">
+        <span class="section-title">本场进度清单</span>
+        <span class="progress-badge" id="progressBadge">0 / 0</span>
+      </div>
+      <ul class="task-list" id="taskList"></ul>
+    </section>
+
+    <!-- Module 4: Audience Interaction & Prompt -->
+    <section class="card interact-card" id="interactCard" data-card-id="interact">
+      <div class="drag-pill" aria-hidden="true"></div>
+      <div class="interact-head">
+        <span class="interact-badge">💬 <span id="interactTitle">直播互动</span></span>
+      </div>
+      <div class="interact-prompt" id="interactPrompt">弹幕扣 1 看大屏效果，欢迎直接提你想加的聚会小游戏！</div>
+      <div class="footer-tag">
+        <span id="footerTag">开源共创 · 乐聚多屏互动平台</span>
+        <span id="clockText">--:--</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const VALID_MODES = ["card", "single", "bar", "mini", "overlay"];
+    const DEFAULT_ORDER = ["token", "streamInfo", "roadmap", "interact"];
+    const params = new URLSearchParams(location.search);
+
+    const stageEl = document.getElementById("stage");
+    const tokenCardEl = document.getElementById("tokenCard");
+    const infoCardEl = document.getElementById("infoCard");
+    const roadmapCardEl = document.getElementById("roadmapCard");
+    const interactCardEl = document.getElementById("interactCard");
+    const CARD_MAP = {
+      token: tokenCardEl,
+      streamInfo: infoCardEl,
+      roadmap: roadmapCardEl,
+      interact: interactCardEl,
+    };
+
+    const heroNumEl = document.getElementById("heroNum");
+    const deltaEl = document.getElementById("deltaFloat");
+    const inputEl = document.getElementById("inputVal");
+    const outputEl = document.getElementById("outputVal");
+    const streamDeltaEl = document.getElementById("streamDeltaVal");
+    const turnsEl = document.getElementById("turnsVal");
+    const livePillEl = document.getElementById("livePill");
+    const liveTextEl = document.getElementById("liveText");
+    const sparklineEl = document.getElementById("sparkline");
+    const projectNameEl = document.getElementById("projectName");
+    const badgeTagEl = document.getElementById("badgeTag");
+
+    const streamTitleEl = document.getElementById("streamTitle");
+    const streamSubtitleEl = document.getElementById("streamSubtitle");
+    const taskTagEl = document.getElementById("taskTag");
+    const currentTaskEl = document.getElementById("currentTask");
+    const progressBadgeEl = document.getElementById("progressBadge");
+    const taskListEl = document.getElementById("taskList");
+    const interactTitleEl = document.getElementById("interactTitle");
+    const interactPromptEl = document.getElementById("interactPrompt");
+    const footerTagEl = document.getElementById("footerTag");
+    const streamTimerEl = document.getElementById("streamTimer");
+    const clockTextEl = document.getElementById("clockText");
+
+    const modeTriggerEl = document.getElementById("modeTrigger");
+    const modeMenuEl = document.getElementById("modeMenu");
+    const bgCheckEl = document.getElementById("bgCheck");
+
+    let currentMode = VALID_MODES.includes(params.get("style"))
+      ? params.get("style")
+      : (localStorage.getItem("leparty_hud_mode") || "card");
+    if (!VALID_MODES.includes(currentMode)) currentMode = "card";
+
+    let darkBg = params.has("preview")
+      ? params.get("preview") === "1"
+      : localStorage.getItem("leparty_hud_darkbg") === "1";
+
+    let isDraggingCard = false;
+    let lastAppliedOrderKey = "";
+
+    function applyCardOrder(order) {
+      if (isDraggingCard) return;
+      const list = Array.isArray(order) ? order : DEFAULT_ORDER;
+      const normalized = [];
+      for (const id of list) {
+        if (CARD_MAP[id] && !normalized.includes(id)) normalized.push(id);
+      }
+      for (const id of DEFAULT_ORDER) {
+        if (!normalized.includes(id)) normalized.push(id);
+      }
+      const key = normalized.join(",");
+      if (key === lastAppliedOrderKey) return;
+      lastAppliedOrderKey = key;
+      normalized.forEach((id) => {
+        stageEl.appendChild(CARD_MAP[id]);
+      });
+    }
+
+    function getCurrentCardOrder() {
+      return Array.from(stageEl.children)
+        .map((el) => el.dataset.cardId)
+        .filter((id) => Boolean(CARD_MAP[id]));
+    }
+
+    function saveCardOrder(order) {
+      lastAppliedOrderKey = order.join(",");
+      try { localStorage.setItem("leparty_hud_order", JSON.stringify(order)); } catch {}
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardOrder: order }),
+      }).catch(() => {});
+    }
+
+    // Restore local order immediately before first SSE frame
+    try {
+      const savedOrder = JSON.parse(localStorage.getItem("leparty_hud_order") || "null");
+      if (Array.isArray(savedOrder)) applyCardOrder(savedOrder);
+    } catch {}
+
+    function positionModeMenu() {
+      const rect = modeTriggerEl.getBoundingClientRect();
+      const menuW = modeMenuEl.offsetWidth || 218;
+      const menuH = modeMenuEl.offsetHeight || 280;
+      const margin = 8;
+
+      let left = rect.right - menuW;
+      if (left < margin) left = margin;
+      if (left + menuW > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - menuW - margin);
+      }
+
+      let top = rect.bottom + 8;
+      if (top + menuH > window.innerHeight - margin && rect.top - menuH - 8 > margin) {
+        top = rect.top - menuH - 8;
+      }
+
+      modeMenuEl.style.left = Math.round(left) + "px";
+      modeMenuEl.style.top = Math.round(top) + "px";
+    }
+
+    function closeModeMenu() {
+      modeMenuEl.classList.remove("open");
+      modeTriggerEl.classList.remove("open");
+    }
+
+    function applyMode(mode, persist = true) {
+      currentMode = VALID_MODES.includes(mode) ? mode : "card";
+      VALID_MODES.forEach((m) => document.body.classList.remove("style-" + m));
+      document.body.classList.add("style-" + currentMode);
+      modeMenuEl.querySelectorAll("[data-mode]").forEach((btn) => {
+        const active = btn.dataset.mode === currentMode;
+        btn.classList.toggle("active", active);
+        const check = btn.querySelector(".menu-check");
+        if (check) check.textContent = active ? "✓" : "";
+      });
+      if (persist) {
+        try { localStorage.setItem("leparty_hud_mode", currentMode); } catch {}
+        const u = new URL(location.href);
+        u.searchParams.set("style", currentMode);
+        history.replaceState(null, "", u.toString());
+      }
+    }
+
+    function applyBg(isDark, persist = true) {
+      darkBg = Boolean(isDark);
+      document.body.classList.toggle("dark-bg", darkBg);
+      bgCheckEl.textContent = darkBg ? "✓" : "";
+      if (persist) {
+        try { localStorage.setItem("leparty_hud_darkbg", darkBg ? "1" : "0"); } catch {}
+        const u = new URL(location.href);
+        if (darkBg) u.searchParams.set("preview", "1");
+        else u.searchParams.delete("preview");
+        history.replaceState(null, "", u.toString());
+      }
+    }
+
+    applyMode(currentMode, false);
+    applyBg(darkBg, false);
+
+    modeTriggerEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !modeMenuEl.classList.contains("open");
+      modeMenuEl.classList.toggle("open", willOpen);
+      modeTriggerEl.classList.toggle("open", willOpen);
+      if (willOpen) positionModeMenu();
+    });
+
+    window.addEventListener("resize", () => {
+      if (modeMenuEl.classList.contains("open")) positionModeMenu();
+    });
+    window.addEventListener("scroll", () => {
+      if (modeMenuEl.classList.contains("open")) positionModeMenu();
+    }, { passive: true });
+
+    document.addEventListener("click", (e) => {
+      if (!modeMenuEl.contains(e.target) && !modeTriggerEl.contains(e.target)) {
+        closeModeMenu();
+      }
+    });
+
+    modeMenuEl.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyMode(btn.dataset.mode, true);
+        closeModeMenu();
+      });
+    });
+
+    document.getElementById("toggleBgBtn").addEventListener("click", () => {
+      applyBg(!darkBg, true);
+    });
+
+    document.getElementById("resetOrderBtn").addEventListener("click", () => {
+      applyCardOrder(DEFAULT_ORDER);
+      saveCardOrder(DEFAULT_ORDER);
+      closeModeMenu();
+    });
+
+    document.getElementById("resetStreamBtn").addEventListener("click", () => {
+      fetch("/api/reset-stream-delta", { method: "POST" }).catch(() => {});
+      closeModeMenu();
+    });
+
+    // ---------- VERTICAL-ONLY DRAG TO REORDER CARDS ----------
+    function attachVerticalDrag(card) {
+      let pointerId = null;
+      let startY = 0;
+      let started = false;
+      let originTop = 0;
+
+      card.addEventListener("pointerdown", (e) => {
+        if (currentMode !== "card") return;
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        if (e.target.closest("button, a, input, textarea, .mode-menu")) return;
+
+        pointerId = e.pointerId;
+        startY = e.clientY;
+        started = false;
+        card.setPointerCapture(pointerId);
+      });
+
+      card.addEventListener("pointermove", (e) => {
+        if (pointerId === null || e.pointerId !== pointerId) return;
+        const dyRaw = e.clientY - startY;
+
+        if (!started) {
+          if (Math.abs(dyRaw) < 6) return;
+          started = true;
+          isDraggingCard = true;
+          closeModeMenu();
+          originTop = card.getBoundingClientRect().top;
+          card.classList.add("dragging");
+        }
+
+        // Strict vertical offset so cards always stay aligned in one column
+        const offset = e.clientY - startY;
+        card.style.transform = `translate3d(0, ${offset}px, 0)`;
+
+        const dragRect = card.getBoundingClientRect();
+        const dragMid = dragRect.top + dragRect.height / 2;
+
+        const siblings = Array.from(stageEl.children).filter(
+          (el) => el !== card && !el.classList.contains("hidden")
+        );
+
+        let moved = false;
+        for (const sib of siblings) {
+          const sibRect = sib.getBoundingClientRect();
+          const sibMid = sibRect.top + sibRect.height / 2;
+          const cardIdx = Array.from(stageEl.children).indexOf(card);
+          const sibIdx = Array.from(stageEl.children).indexOf(sib);
+
+          if (cardIdx < sibIdx && dragMid > sibMid) {
+            stageEl.insertBefore(sib, card);
+            moved = true;
+            break;
+          }
+          if (cardIdx > sibIdx && dragMid < sibMid) {
+            stageEl.insertBefore(card, sib);
+            moved = true;
+            break;
+          }
+        }
+
+        if (moved) {
+          // Recalculate baseline top after DOM reorder so card sticks cleanly under cursor
+          card.style.transform = "";
+          const newBaseTop = card.getBoundingClientRect().top;
+          const shift = newBaseTop - originTop;
+          startY += shift;
+          originTop = newBaseTop;
+          card.style.transform = `translate3d(0, ${e.clientY - startY}px, 0)`;
+        }
+      });
+
+      function finishDrag(e) {
+        if (pointerId === null || e.pointerId !== pointerId) return;
+        try { card.releasePointerCapture(pointerId); } catch {}
+        pointerId = null;
+
+        if (started) {
+          card.classList.remove("dragging");
+          card.style.transform = "";
+          isDraggingCard = false;
+          saveCardOrder(getCurrentCardOrder());
+        }
+        started = false;
+      }
+
+      card.addEventListener("pointerup", finishDrag);
+      card.addEventListener("pointercancel", finishDrag);
+    }
+
+    Object.values(CARD_MAP).forEach(attachVerticalDrag);
+
+    // ---------- TOKEN STATS & LIVE STATE ----------
+    let displayedTotal = 0;
+    let initialized = false;
+    let rafId = null;
+    let deltaHideTimer = null;
+    let lastSparklineKey = "";
+    let lastTasksKey = "";
+    let sseReceived = false;
+    let streamStartedAt = Date.now();
+
+    function setTextIfChanged(el, nextText) {
+      if (el && el.textContent !== nextText) {
+        el.textContent = nextText;
+      }
+    }
+
+    function fmtCompact(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      return String(n);
+    }
+
+    function animateTo(nextVal) {
+      const startVal = displayedTotal;
+      const diff = nextVal - startVal;
+      if (!initialized) {
+        initialized = true;
+        displayedTotal = nextVal;
+        setTextIfChanged(heroNumEl, nextVal.toLocaleString("en-US"));
+        return;
+      }
+      if (diff === 0) return;
+
+      if (diff > 0) {
+        setTextIfChanged(deltaEl, `+${fmtCompact(diff)}`);
+        deltaEl.classList.add("show");
+        clearTimeout(deltaHideTimer);
+        deltaHideTimer = setTimeout(() => {
+          deltaEl.classList.remove("show");
+        }, 4200);
+      }
+
+      if (rafId) cancelAnimationFrame(rafId);
+      const duration = 900;
+      const startTime = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        displayedTotal = Math.round(startVal + diff * eased);
+        setTextIfChanged(heroNumEl, displayedTotal.toLocaleString("en-US"));
+        if (t < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          displayedTotal = nextVal;
+          setTextIfChanged(heroNumEl, nextVal.toLocaleString("en-US"));
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function renderSparkline(values) {
+      const arr = Array.isArray(values) && values.length ? values : [1, 1, 1, 1, 1, 1];
+      const nextKey = arr.join(",");
+      if (nextKey === lastSparklineKey) return;
+      lastSparklineKey = nextKey;
+
+      const max = Math.max(...arr, 1);
+
+      while (sparklineEl.children.length < arr.length) {
+        const bar = document.createElement("div");
+        bar.className = "spark-bar";
+        sparklineEl.appendChild(bar);
+      }
+      while (sparklineEl.children.length > arr.length) {
+        sparklineEl.lastElementChild.remove();
+      }
+
+      arr.forEach((v, idx) => {
+        const bar = sparklineEl.children[idx];
+        bar.classList.toggle("latest", idx === arr.length - 1);
+        const pct = Math.max(14, Math.round((v / max) * 100));
+        const nextHeight = pct + "%";
+        if (bar.style.height !== nextHeight) {
+          bar.style.height = nextHeight;
+        }
+      });
+    }
+
+    function renderTasks(tasks) {
+      const list = Array.isArray(tasks) ? tasks : [];
+      const key = JSON.stringify(list);
+      if (key === lastTasksKey) return;
+      lastTasksKey = key;
+
+      const doneCount = list.filter((t) => t.done).length;
+      setTextIfChanged(progressBadgeEl, `${doneCount} / ${list.length}`);
+
+      taskListEl.innerHTML = "";
+      let foundNext = false;
+      list.forEach((t) => {
+        const li = document.createElement("li");
+        const isNext = !t.done && !foundNext;
+        if (isNext) foundNext = true;
+        li.className = "task-item" + (t.done ? " done" : isNext ? " next" : "");
+        const icon = document.createElement("span");
+        icon.className = "task-icon";
+        icon.textContent = t.done ? "✓" : isNext ? "▸" : "";
+        const text = document.createElement("span");
+        text.className = "task-text";
+        text.textContent = t.text;
+        li.appendChild(icon);
+        li.appendChild(text);
+        taskListEl.appendChild(li);
+      });
+    }
+
+    function applyStreamState(st) {
+      if (!st) return;
+      if (Array.isArray(st.cardOrder)) applyCardOrder(st.cardOrder);
+      const mods = st.modules || {};
+      tokenCardEl.classList.toggle("hidden", mods.token === false);
+      infoCardEl.classList.toggle("hidden", mods.streamInfo === false);
+      roadmapCardEl.classList.toggle("hidden", mods.roadmap === false || !st.tasks?.length);
+      interactCardEl.classList.toggle("hidden", mods.interact === false);
+
+      setTextIfChanged(streamTitleEl, st.title || "乐聚互动 · Build in Public");
+      setTextIfChanged(streamSubtitleEl, st.subtitle || "");
+      streamSubtitleEl.style.display = st.subtitle ? "" : "none";
+      setTextIfChanged(taskTagEl, st.taskTag || "NOW BUILDING");
+      setTextIfChanged(currentTaskEl, st.currentTask || "");
+      setTextIfChanged(interactTitleEl, st.interactTitle || "直播互动");
+      setTextIfChanged(interactPromptEl, st.interactPrompt || "");
+      setTextIfChanged(footerTagEl, st.footerTag || "");
+      renderTasks(st.tasks);
+    }
+
+    function applyStats(s) {
+      if (!s) return;
+      if (s.projectName) setTextIfChanged(projectNameEl, s.projectName);
+      if (s.badgeTag) setTextIfChanged(badgeTagEl, s.badgeTag);
+      if (s.streamStartedAt) streamStartedAt = Number(s.streamStartedAt);
+      animateTo(Number(s.totalTokens || 0));
+      setTextIfChanged(inputEl, fmtCompact(Number(s.inputTokens || 0)));
+      setTextIfChanged(outputEl, fmtCompact(Number(s.outputTokens || 0)));
+      setTextIfChanged(streamDeltaEl, `+${fmtCompact(Number(s.streamDelta || 0))}`);
+      setTextIfChanged(turnsEl, `${Number(s.turns || 0)} 轮`);
+      livePillEl.classList.toggle("active", !!s.isActive);
+      setTextIfChanged(liveTextEl, s.isActive ? "AI 编码中" : "LIVE");
+      renderSparkline(s.sparkline);
+      if (s.streamState) applyStreamState(s.streamState);
+    }
+
+    function updateClockAndTimer() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      setTextIfChanged(clockTextEl, `${hh}:${mm}`);
+
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - streamStartedAt) / 1000));
+      const eh = Math.floor(elapsedSec / 3600);
+      const em = Math.floor((elapsedSec % 3600) / 60);
+      const es = elapsedSec % 60;
+      const timerStr = eh > 0
+        ? `${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}:${String(es).padStart(2, "0")}`
+        : `${String(em).padStart(2, "0")}:${String(es).padStart(2, "0")}`;
+      setTextIfChanged(streamTimerEl, `已播 ${timerStr}`);
+    }
+    updateClockAndTimer();
+    setInterval(updateClockAndTimer, 1000);
+
+    function connectSSE() {
+      const es = new EventSource("/events");
+      es.onmessage = (ev) => {
+        sseReceived = true;
+        try {
+          applyStats(JSON.parse(ev.data));
+        } catch {}
+      };
+      es.onerror = () => {
+        es.close();
+        setTimeout(connectSSE, 3000);
+      };
+    }
+
+    connectSSE();
+    setTimeout(() => {
+      if (!sseReceived) {
+        fetch("/api/stats").then((r) => r.json()).then(applyStats).catch(() => {});
+      }
+    }, 800);
+  </script>
+</body>
+</html>

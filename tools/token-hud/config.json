@@ -1,0 +1,17 @@
+{
+  "projectName": "乐聚互动 · LeParty",
+  "badgeTag": "BUILD IN PUBLIC",
+  "port": 33339,
+  "host": "0.0.0.0",
+  "pollIntervalMs": 3000,
+  "brainDir": "~/.gemini/antigravity/brain",
+  "autoDiscoverByWorkspace": true,
+  "workspaceKeyword": "",
+  "conversationIds": [],
+  "baseline": {
+    "input": 0,
+    "cacheRead": 0,
+    "output": 0,
+    "turns": 0
+  }
+}

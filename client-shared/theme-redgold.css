@@ -1,0 +1,107 @@
+/* PartyLive 大屏主题 · 喜庆红金
+ * 按 docs/SCREEN-THEME.md 的约定：主题 = 一组 CSS 变量（色板 token）+ 背景资源，
+ * 不改变 docs/SCREEN-LAYOUT.md 定义的各视图排版结构。
+ * 要换一套主题（比如清新蓝紫），只需要新开一份这样的 CSS，换掉下面这组变量即可，
+ * 不需要动 index.html 的结构或 JS 逻辑。
+ */
+
+:root {
+  --bg-1: #3a0d14;
+  --bg-2: #1a0509;
+  --primary: #e8c372;       /* 主色：金 */
+  --primary-deep: #a9792f;
+  --accent: #ff6b5e;        /* 辅助色：暖珊瑚红 */
+  --card-bg-1: #5a1620;
+  --card-bg-2: #3a0d14;
+  --card-border: #c79a4b;
+  --text-main: #fff6e6;
+  --text-sub: #d9b579;
+  --correct-glow: #4caf50;  /* 正确反馈色——跨主题固定，不随主题换色 */
+}
+
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: linear-gradient(160deg, var(--bg-1), var(--bg-2));
+  color: var(--text-main);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* ===== 待机页 ===== */
+#idle {
+  height: 100%; display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+#idle span {
+  font-size: 54px; font-weight: 800; text-align: center; width: 76%; line-height: 1.3;
+  background: linear-gradient(180deg, #fff3d6 0%, var(--primary) 45%, var(--primary-deep) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: pl-breathe 3.6s ease-in-out infinite;
+}
+@keyframes pl-breathe {
+  0%, 100% { filter: drop-shadow(0 2px 0 rgba(90,40,10,.6)) drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(232,195,114,.25)); }
+  50%      { filter: drop-shadow(0 2px 0 rgba(90,40,10,.6)) drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 26px rgba(232,195,114,.65)); }
+}
+.pl-particle {
+  position: absolute; bottom: -10px; border-radius: 50%; background: var(--primary);
+  box-shadow: 0 0 6px 1px rgba(232,195,114,.8); pointer-events: none;
+  animation: pl-float linear infinite;
+}
+@keyframes pl-float {
+  0% { transform: translateY(0) translateX(0); opacity: 0; }
+  10% { opacity: .9; }
+  90% { opacity: .6; }
+  100% { transform: translateY(-110vh) translateX(var(--drift, 20px)); opacity: 0; }
+}
+
+/* ===== 答题 · 进行中/结算（三段式骨架） ===== */
+#quiz { height: 100%; display: none; flex-direction: column; position: relative; }
+#quiz::before {
+  content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(232,195,114,.35) 1.5px, transparent 1.5px);
+  background-size: 46px 46px;
+}
+
+#titleZone {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 24px; box-sizing: border-box; position: relative; z-index: 1;
+}
+#titleZone span {
+  font-size: 42px; font-weight: 800; text-align: center; color: var(--text-main);
+  text-shadow: 0 0 18px rgba(232,195,114,.45), 0 2px 0 rgba(0,0,0,.3);
+}
+
+#optionsZone {
+  flex: 1.2; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+  padding: 0 28px 20px; box-sizing: border-box; position: relative; z-index: 1;
+}
+.option {
+  background: linear-gradient(155deg, var(--card-bg-1), var(--card-bg-2));
+  border: 1.5px solid var(--card-border); border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 700; color: var(--text-main); padding: 16px; text-align: center;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.option.correct {
+  background: linear-gradient(155deg, #1d3a22, #112715);
+  color: #eafbea; border: 2px solid var(--correct-glow);
+  box-shadow: 0 0 26px rgba(76,175,80,.35);
+}
+
+#statusZone {
+  flex: 1; display: flex; align-items: center; justify-content: space-around;
+  padding: 10px 24px 22px; box-sizing: border-box; position: relative; z-index: 1;
+}
+#statusZone .big { font-size: 40px; font-weight: 800; color: var(--primary); text-shadow: 0 0 14px rgba(232,195,114,.4); }
+#statusZone .label { font-size: 13px; color: var(--text-sub); margin-top: 4px; text-align: center; opacity: .85; }
+
+/* ===== 答题 · 结算后的排行榜 ===== */
+#leaderboard { display: none; height: 100%; flex-direction: column; padding: 32px; box-sizing: border-box; position: relative; }
+#leaderboard h2 { font-size: 28px; margin-bottom: 16px; color: var(--primary); font-weight: 800; }
+.lb-row {
+  display: flex; align-items: center; gap: 18px; border-radius: 12px; padding: 12px 20px; margin-bottom: 10px;
+  background: linear-gradient(155deg, var(--card-bg-1), var(--card-bg-2)); border: 1px solid var(--card-border);
+}
+.lb-row:first-child { box-shadow: 0 0 18px rgba(232,195,114,.3); }
+.lb-rank { font-size: 28px; font-weight: 800; width: 44px; color: #ffd76b; text-shadow: 0 0 10px rgba(255,215,107,.6); }
+.lb-name { flex: 1; font-size: 19px; color: var(--text-main); }
+.lb-score { font-size: 21px; font-weight: 800; color: var(--correct-glow); }
