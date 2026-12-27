@@ -366,7 +366,7 @@ export function getPhotoCarouselSlides(sessionId) {
   if (regs.length > 0) {
     return regs.map((r) => ({
       id: r.id,
-      title: `${r.name} · 当年与现在`,
+      title: r.name,
       note: r.note || "时光不老，我们不散",
       photo_old_path: r.photo_old_path,
       photo_now_path: r.photo_now_path,
@@ -443,7 +443,7 @@ export function getPhotoDuelPairs(stage) {
   const src = parts.length >= 4
     ? parts.map((p, idx) => ({
         pairId: `pair-${idx + 1}`,
-        leftLabel: `当年 #${idx + 1}`,
+        leftLabel: `照片 #${idx + 1}`,
         leftPhoto: p.photo_old_path || "",
         leftEmoji: ["👶🏻", "👧🏻", "👦🏻", "🎓", "🎒", "📷", "🚲", "🎵"][idx % 8],
         rightLabel: p.nickname,
@@ -487,18 +487,18 @@ export function getClassicMatchPairs(stage) {
         pairKey: `reg-${r.id}`,
         name: r.name,
         isPhoto: true,
-        cardA: { kind: "old", badge: "当年", photo: r.photo_old_path, filter: "" },
-        cardB: { kind: "now", badge: "现在", photo: r.photo_now_path, filter: "" },
+        cardA: { kind: "old", badge: "照片2", photo: r.photo_old_path, filter: "" },
+        cardB: { kind: "now", badge: "照片1", photo: r.photo_now_path, filter: "" },
       });
     } else {
-      // Single uploaded photo: pair sepia retro version ("当年") with color version ("现在")
+      // Single uploaded photo: pair a sepia version with the original color version
       const p = r.photo_old_path || r.photo_now_path;
       pairs.push({
         pairKey: `reg-${r.id}`,
         name: r.name,
         isPhoto: true,
-        cardA: { kind: "old", badge: "当年", photo: p, filter: "sepia(0.85) contrast(1.06)" },
-        cardB: { kind: "now", badge: "现在", photo: p, filter: "" },
+        cardA: { kind: "old", badge: "照片", photo: p, filter: "sepia(0.85) contrast(1.06)" },
+        cardB: { kind: "now", badge: "照片", photo: p, filter: "" },
       });
     }
   }

@@ -20,8 +20,8 @@
 | name | TEXT | 姓名/昵称（用户自填，提示需填真实姓名） |
 | admin_approval_status | TEXT | pending / approved / rejected，管理端人工审核真实姓名后设置 |
 | rejection_reason | TEXT | 审核拒绝原因（可选，给组织者自己看） |
-| photo_old_path | TEXT | "当年"照片的本地文件路径（导入时下载到本地，确保离线可用） |
-| photo_now_path | TEXT | "现在"照片的本地文件路径 |
+| photo_old_path | TEXT | 照片2 的本地文件路径（导入时下载到本地，确保离线可用） |
+| photo_now_path | TEXT | 照片1 的本地文件路径 |
 | source | TEXT | online_pre_reg（提前公网注册导入）/ onsite（现场本地注册） |
 | created_at | TEXT | 创建时间 |
 

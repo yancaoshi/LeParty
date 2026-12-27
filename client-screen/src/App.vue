@@ -144,15 +144,15 @@
               class="w-full aspect-[16/9] rounded-3xl border-2 overflow-hidden shadow-2xl backdrop-blur-md flex items-center justify-center relative transition-all duration-300"
               style="background: var(--theme-card); border-color: var(--theme-card-border); max-width: min(92vw, calc(62rem * var(--screen-media-scale))); max-height: 74vh;"
             >
-              <!-- Both old & now photos side-by-side -->
+              <!-- 两张照片左右并排 -->
               <div v-if="currentSlide?.photo_old_path && currentSlide?.photo_now_path" class="grid grid-cols-2 w-full h-full">
                 <div class="relative h-full overflow-hidden border-r border-white/20">
-                  <img :src="withBase(currentSlide.photo_old_path)" class="w-full h-full object-cover anim-kenburns" />
-                  <span class="absolute top-4 left-4 px-4 py-1.5 rounded-full bg-black/60 text-lg font-bold text-amber-300">当年</span>
+                  <img :src="withBase(currentSlide.photo_now_path)" class="w-full h-full object-cover anim-kenburns" />
+                  <span class="absolute top-4 left-4 px-4 py-1.5 rounded-full bg-black/60 text-lg font-bold text-amber-300">照片1</span>
                 </div>
                 <div class="relative h-full overflow-hidden">
-                  <img :src="withBase(currentSlide.photo_now_path)" class="w-full h-full object-cover anim-kenburns" />
-                  <span class="absolute top-4 right-4 px-4 py-1.5 rounded-full bg-black/60 text-lg font-bold text-emerald-300">现在</span>
+                  <img :src="withBase(currentSlide.photo_old_path)" class="w-full h-full object-cover anim-kenburns" />
+                  <span class="absolute top-4 right-4 px-4 py-1.5 rounded-full bg-black/60 text-lg font-bold text-emerald-300">照片2</span>
                 </div>
               </div>
               <!-- Single photo -->
