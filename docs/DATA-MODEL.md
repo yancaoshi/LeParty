@@ -113,7 +113,7 @@
 |---|---|
 | question_type | choice / fill_in_blank / subjective / majority_choice（多数派）/ mutual_pick（心有灵犀） |
 | question_text | 题干 |
-| photo_url | 可选：题目配图，比如"看照片猜人"场景里某位同学的老照片 |
+| photo_url | 可选：题目配图，比如"看照片猜人"场景里某位同学的照片 |
 | options_json | 选择题选项数组（choice 时使用；"看照片猜人"也可以用这个字段放候选名字） |
 | correct_answer | 正确答案（choice/fill_in_blank 时使用，填空题支持多个等价答案的 JSON 数组） |
 | time_limit_sec | 作答时限（秒，choice/fill_in_blank 时使用） |

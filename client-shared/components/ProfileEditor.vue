@@ -118,42 +118,34 @@
     </div>
 
     <!-- Photos -->
+    <p class="px-1 text-sm text-[#98A6C2] leading-relaxed">照片1 和照片2 用于现场互动游戏（如照片配对、照片抢答）。缺少照片时，部分游戏可能无法参与。</p>
     <PhotoCropper
       ref="photo1Ref"
       label="照片1"
-      hint="近期照片（必填），不更换将保留原照片。"
-      placeholder="点击此处上传近期照片"
+      hint="不更换将保留原照片。"
+      placeholder="点击此处上传照片1"
       :min-size="512"
       :output-size="512"
-      required
-      :existing-url="form.existingPhotoNow"
+      :required="photoRules.photo1"
+      :existing-url="form.removePhotoNow ? '' : form.existingPhotoNow"
       :forbid-signature="photo2Sig"
-      @cropped="(url) => (form.photoNowDataUrl = url)"
+      @cropped="(url) => { form.photoNowDataUrl = url; if (url) form.removePhotoNow = false; }"
       @signature="(sig) => (photo1Sig = sig)"
+      @remove-existing="() => { form.removePhotoNow = true; form.photoNowDataUrl = ''; }"
     />
     <PhotoCropper
       ref="photo2Ref"
       label="照片2"
-      hint="当年老照片，不能与照片1相同（选填）。"
-      placeholder="点击此处上传当年老照片（选填）"
+      hint="不能与照片1 相同。不更换将保留原照片。"
+      placeholder="点击此处上传照片2"
       :min-size="512"
       :output-size="512"
-      :required="false"
+      :required="photoRules.photo2"
       :existing-url="form.removePhotoOld ? '' : form.existingPhotoOld"
       :forbid-signature="photo1Sig"
-      @cropped="
-        (url) => {
-          form.photoOldDataUrl = url;
-          if (url) form.removePhotoOld = false;
-        }
-      "
+      @cropped="(url) => { form.photoOldDataUrl = url; if (url) form.removePhotoOld = false; }"
       @signature="(sig) => (photo2Sig = sig)"
-      @remove-existing="
-        () => {
-          form.removePhotoOld = true;
-          form.photoOldDataUrl = '';
-        }
-      "
+      @remove-existing="() => { form.removePhotoOld = true; form.photoOldDataUrl = ''; }"
     />
 
     <!-- Optional Password Change -->
@@ -201,7 +193,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { apiFetch } from "../socket.js";
 import { showToast } from "../toast.js";
 import PhotoCropper from "./PhotoCropper.vue";
@@ -216,6 +208,13 @@ const props = defineProps({
 const emit = defineEmits(["saved", "expired"]);
 
 const saving = ref(false);
+// 是否必填由管理员设置；取到之前按必填处理，避免误移除
+const photoRules = ref({ photo1: true, photo2: true });
+onMounted(async () => {
+  try {
+    photoRules.value = (await apiFetch("/api/registrations/branding")).photo_rules || photoRules.value;
+  } catch { /* 服务端仍会校验 */ }
+});
 const photo1Ref = ref(null);
 const photo2Ref = ref(null);
 const photo1Sig = ref("");
@@ -232,6 +231,7 @@ const form = reactive({
   photoNowDataUrl: "",
   photoOldDataUrl: "",
   removePhotoOld: false,
+  removePhotoNow: false,
   newPassword: "",
   confirmNewPassword: "",
 });
@@ -255,6 +255,7 @@ function hydrate(reg) {
   form.photoNowDataUrl = "";
   form.photoOldDataUrl = "";
   form.removePhotoOld = false;
+  form.removePhotoNow = false;
   form.newPassword = "";
   form.confirmNewPassword = "";
   usernameStatus.state = "idle";
@@ -420,6 +421,7 @@ async function save() {
         photoNowDataUrl: form.photoNowDataUrl || "",
         photoOldDataUrl: form.photoOldDataUrl || "",
         removePhotoOld: form.removePhotoOld,
+        removePhotoNow: form.removePhotoNow,
       }),
     });
     showToast("已报名资料修改成功！", "success");

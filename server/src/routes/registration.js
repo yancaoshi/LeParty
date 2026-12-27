@@ -35,6 +35,33 @@ function removeUploadedLogoFiles(prevJson) {
   }
 }
 
+/** 照片1 / 照片2 是否必填。取指定活动的设置，未指定或不存在时取最近的活动 */
+export function getPhotoRules(sessionId = "") {
+  const cols = "SELECT photo1_required, photo2_required FROM session";
+  const row =
+    (sessionId && db.prepare(`${cols} WHERE id = ?`).get(String(sessionId))) ||
+    db.prepare(`${cols} ORDER BY created_at DESC LIMIT 1`).get();
+  return { photo1: row ? !!row.photo1_required : true, photo2: row ? !!row.photo2_required : false };
+}
+
+// Admin: whether photo 1 / photo 2 are required (works in REGISTRATION_ONLY mode too)
+registrationRouter.post("/photo-rules", requireAdmin, async (req, res) => {
+  const b = req.body || {};
+  if (typeof b.photo1 !== "boolean" || typeof b.photo2 !== "boolean") {
+    return res.status(400).json({ error: "invalid_photo_rules", message: "照片设置无效" });
+  }
+  const find = () =>
+    b.sessionId
+      ? db.prepare("SELECT id FROM session WHERE id = ?").get(String(b.sessionId))
+      : db.prepare("SELECT id FROM session ORDER BY created_at DESC LIMIT 1").get();
+  const session = find() || (b.sessionId ? null : createSessionWithDefaults("乐聚互动 · LeParty"));
+  if (!session) return res.status(404).json({ error: "session_not_found", message: "未找到该活动" });
+  await writeQueue.enqueue(() => {
+    db.prepare("UPDATE session SET photo1_required = ?, photo2_required = ? WHERE id = ?").run(b.photo1 ? 1 : 0, b.photo2 ? 1 : 0, session.id);
+  });
+  res.json({ ok: true, photo_rules: getPhotoRules(session.id) });
+});
+
 // Public branding endpoint for registration & login screens (works even in REGISTRATION_ONLY mode)
 registrationRouter.get("/branding", (req, res) => {
   const sid = String(req.query.session || "").trim();
@@ -47,6 +74,7 @@ registrationRouter.get("/branding", (req, res) => {
     sessionId: session?.id || null,
     sessionName: session?.name || "乐聚互动 · LeParty",
     event_logo: eventLogo,
+    photo_rules: getPhotoRules(session?.id),
     presets: EVENT_LOGO_PRESETS,
     defaultLogo: DEFAULT_APP_LOGO,
   });
@@ -311,6 +339,7 @@ registrationRouter.post("/", async (req, res) => {
       photoOldDataUrl = "",
       photoNowDataUrl = "",
       source = "onsite",
+      sessionId = "",
     } = req.body || {};
 
     const cleanUser = String(username || "").trim();
@@ -344,14 +373,13 @@ registrationRouter.post("/", async (req, res) => {
       return res.status(400).json({ error: "invalid_employee_no", message: "学号 / 工号不能包含空格，且不超过 32 个字符" });
     }
 
-    // Photo 1 (recent photo) is required and must be >= 512x512.
-    // Photo 2 (old photo) is optional; if provided, must be >= 512x512 and NOT identical to Photo 1.
-    const hasNow = !!(photoNowDataUrl || photoNowPath);
-    if (!hasNow) {
-      return res.status(400).json({
-        error: "photo1_required",
-        message: "请上传照片1（近期照片，分辨率须至少 512×512）",
-      });
+    // Whether each photo is required is set by the admin. Provided photos must be >= 512x512 and differ.
+    const rules = getPhotoRules(sessionId);
+    if (rules.photo1 && !photoNowDataUrl && !photoNowPath) {
+      return res.status(400).json({ error: "photo1_required", message: "请上传照片1（分辨率须至少 512×512）" });
+    }
+    if (rules.photo2 && !photoOldDataUrl && !photoOldPath) {
+      return res.status(400).json({ error: "photo2_required", message: "请上传照片2（分辨率须至少 512×512）" });
     }
     let hashNow = "";
     if (photoNowDataUrl) {
@@ -640,6 +668,7 @@ registrationRouter.put("/profile", async (req, res) => {
       photoNowDataUrl = "",
       photoOldDataUrl = "",
       removePhotoOld = false,
+      removePhotoNow = false,
     } = req.body || {};
 
     const cleanPhone = String(phone || "").trim();
@@ -671,6 +700,15 @@ registrationRouter.put("/profile", async (req, res) => {
     }
 
     // Validate new photos if provided & check Photo 1 != Photo 2 against both new & existing photos
+    // 必填的照片只能更换，不能移除
+    const rules = getPhotoRules();
+    if (rules.photo1 && removePhotoNow && !photoNowDataUrl) {
+      return res.status(400).json({ error: "photo1_required", message: "照片1 为必填，只能更换，不能移除" });
+    }
+    if (rules.photo2 && removePhotoOld) {
+      return res.status(400).json({ error: "photo2_required", message: "照片2 为必填，只能更换，不能移除" });
+    }
+
     let effectiveNowDataUrl = photoNowDataUrl;
     let effectiveOldDataUrl = removePhotoOld ? "" : photoOldDataUrl;
     if (photoNowDataUrl) {
@@ -683,14 +721,14 @@ registrationRouter.put("/profile", async (req, res) => {
     }
 
     // Ensure Photo 1 & Photo 2 are not identical
-    const compareNow = effectiveNowDataUrl || readUploadAsDataUrl(reg.photo_now_path);
+    const compareNow = effectiveNowDataUrl || (removePhotoNow ? "" : readUploadAsDataUrl(reg.photo_now_path));
     const compareOld = removePhotoOld ? "" : (effectiveOldDataUrl || readUploadAsDataUrl(reg.photo_old_path));
     if (compareNow && compareOld && sha256DataUrl(compareNow) === sha256DataUrl(compareOld)) {
       return res.status(400).json({ error: "duplicate_photo", message: "照片2 不能与照片1 相同，请更换一张不同的照片" });
     }
 
     const savedFiles = [];
-    let finalNow = reg.photo_now_path || "";
+    let finalNow = removePhotoNow ? "" : (reg.photo_now_path || "");
     let finalOld = removePhotoOld ? "" : (reg.photo_old_path || "");
     if (photoNowDataUrl) {
       finalNow = saveBase64DataUrl(photoNowDataUrl, "now") || finalNow;

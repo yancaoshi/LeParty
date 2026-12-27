@@ -371,6 +371,20 @@
                 </div>
               </div>
 
+              <!-- 报名表照片设置 -->
+              <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+                <div>
+                  <div class="text-sm font-bold text-white">报名表照片设置</div>
+                  <p class="text-slate-400">照片用于现场互动游戏（如照片配对、照片抢答）。不勾选则为选填，修改后立即生效。</p>
+                </div>
+                <div class="flex gap-5">
+                  <label v-for="n in [1, 2]" :key="n" class="flex items-center gap-2 min-h-9 text-slate-200 font-semibold cursor-pointer">
+                    <input type="checkbox" v-model="photoRules[`photo${n}`]" @change="savePhotoRules" class="w-4 h-4 accent-indigo-500" />
+                    照片{{ n }} 必填
+                  </label>
+                </div>
+              </div>
+
               <div class="space-y-2">
                 <div v-for="r in registrants" :key="r.id" class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex items-center gap-3">
@@ -473,6 +487,7 @@ const fullState = ref(null);
 const qrInfo = ref(null);
 const registrants = ref([]);
 const brandingLogo = ref(null);
+const photoRules = reactive({ photo1: true, photo2: false });
 const conflicts = ref({ answerConflicts: [], gameConflicts: [] });
 
 const activeTab = ref("overview");
@@ -601,6 +616,7 @@ async function loadSession() {
   qrInfo.value = qr;
   registrants.value = regs.registrants || [];
   conflicts.value = conf;
+  loadBrandingOnly();
 
   Object.assign(settingsForm, {
     allow_join: !!st.session.allow_join,
@@ -620,9 +636,25 @@ async function loadRegistrantsOnly() {
 
 async function loadBrandingOnly() {
   try {
-    const res = await apiFetch("/api/registrations/branding");
+    const res = await apiFetch(`/api/registrations/branding${sessionId.value ? `?session=${sessionId.value}` : ""}`);
     brandingLogo.value = res.event_logo || null;
+    if (res.photo_rules) Object.assign(photoRules, res.photo_rules);
   } catch {}
+}
+
+// 报名表里照片1 / 照片2 是否必填
+async function savePhotoRules() {
+  try {
+    const res = await apiFetch("/api/registrations/photo-rules", {
+      method: "POST",
+      body: JSON.stringify({ ...photoRules, sessionId: sessionId.value || "" }),
+    });
+    Object.assign(photoRules, res.photo_rules);
+    showToast("照片设置已保存", "success");
+  } catch (e) {
+    showToast(e.message, "error");
+    loadBrandingOnly();
+  }
 }
 
 async function bootAdminData() {

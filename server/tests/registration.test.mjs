@@ -856,3 +856,52 @@ describe("8. Self-Service Profile Edit (POST /profile/auth & PUT /profile)", () 
     assert.equal(fixed.data.registrant.admin_approval_status, "pending");
   });
 });
+
+describe("Photo rules (admin decides whether photo 1 / photo 2 are required)", () => {
+  const setRules = (photo1, photo2, token = adminToken) =>
+    reqJson("/api/registrations/photo-rules", { method: "POST", token, body: { photo1, photo2, sessionId } });
+  let seq = 0;
+  const register = (photos) =>
+    reqJson("/api/registrations", {
+      method: "POST",
+      body: {
+        phone: `1370000${String(++seq).padStart(4, "0")}`,
+        password: "pass123",
+        securityQuestion: "问题",
+        securityAnswer: "答案",
+        name: `照片规则${seq}`,
+        sessionId,
+        ...photos,
+      },
+    });
+
+  it("only admins can change the rules, and the public form can read them", async () => {
+    assert.ok([401, 403].includes((await setRules(false, false, "")).status));
+    assert.ok([401, 403].includes((await setRules(false, false, hostToken)).status));
+    assert.equal((await reqJson("/api/registrations/photo-rules", { method: "POST", token: adminToken, body: { photo1: "yes" } })).status, 400);
+    assert.deepEqual((await setRules(false, true)).data.photo_rules, { photo1: false, photo2: true });
+    const pub = await reqJson(`/api/registrations/branding?session=${sessionId}`);
+    assert.deepEqual(pub.data.photo_rules, { photo1: false, photo2: true });
+  });
+
+  it("enforces the configured rules on registration", async () => {
+    await setRules(false, false);
+    assert.equal((await register({})).ok, true);
+    await setRules(true, true);
+    assert.equal((await register({ photoOldDataUrl: PHOTO_OLD_512 })).data.error, "photo1_required");
+    assert.equal((await register({ photoNowDataUrl: PHOTO_NOW_512 })).data.error, "photo2_required");
+    assert.equal((await register({ photoNowDataUrl: PHOTO_NOW_512, photoOldDataUrl: PHOTO_OLD_512 })).ok, true);
+  });
+
+  it("a required photo cannot be removed later, an optional one can", async () => {
+    const username = `1370000${String(seq).padStart(4, "0")}`;
+    const auth = await reqJson("/api/registrations/profile/auth", { method: "POST", body: { username, password: "pass123" } });
+    const edit = (body) => reqJson("/api/registrations/profile", { method: "PUT", headers: { "x-profile-token": auth.data.profileToken }, body });
+    assert.equal((await edit({ removePhotoNow: true })).data.error, "photo1_required");
+    assert.equal((await edit({ removePhotoOld: true })).data.error, "photo2_required");
+    await setRules(false, false);
+    const done = await edit({ removePhotoNow: true, removePhotoOld: true });
+    assert.equal(done.data.registrant.photo_now_path + done.data.registrant.photo_old_path, "");
+    await setRules(true, false);
+  });
+});

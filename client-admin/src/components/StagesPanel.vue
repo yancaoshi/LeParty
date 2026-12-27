@@ -54,7 +54,7 @@
         <div>
           <label class="text-slate-400 block mb-1">展示模式</label>
           <select v-model="form.content_mode" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
-            <option value="photo_carousel">老照片 + 现今照片轮播</option>
+            <option value="photo_carousel">照片1 + 照片2 轮播</option>
             <option value="html5_game">HTML5 互动小游戏（iframe 嵌入）</option>
           </select>
         </div>
@@ -221,7 +221,7 @@
           <div v-else>
             <label class="text-slate-400 block mb-1">配对规则</label>
             <select v-model="form.pairing_mode" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
-              <option value="same_person">同人新旧照片自动配对</option>
+              <option value="same_person">同一人的两张照片自动配对</option>
               <option value="custom">自定义配对</option>
             </select>
           </div>

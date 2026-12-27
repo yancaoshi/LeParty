@@ -527,7 +527,7 @@
           <!-- GAME: PHOTO DUEL RACE -->
           <div v-else-if="currentStage.type === 'game' && currentStage.game_subtype === 'match_photo_duel'" class="space-y-3">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-white">先点左列老照片，再点右列对应人名抢答！</span>
+              <span class="font-bold text-white">先点左列照片，再点右列对应人名抢答！</span>
               <span class="text-amber-400 font-bold">余 {{ remainingDuelPairs.length }} 对</span>
             </div>
             <div class="grid grid-cols-2 gap-2.5">

@@ -429,7 +429,7 @@ export function getPhotoDuelPairs(stage) {
   if (regs.length >= 2) {
     return regs.slice(0, 12).map((r, idx) => ({
       pairId: `pair-${r.id}`,
-      leftLabel: `老照片 #${idx + 1}`,
+      leftLabel: `照片 #${idx + 1}`,
       leftPhoto: r.photo_old_path || "",
       leftEmoji: ["👶🏻", "👧🏻", "👦🏻", "🎓", "🎒", "📷"][idx % 6],
       rightLabel: r.name,
@@ -451,12 +451,12 @@ export function getPhotoDuelPairs(stage) {
         rightEmoji: p.avatar || "😊",
       }))
     : [
-        { pairId: "pair-1", leftLabel: "2011 老照片 #1", leftPhoto: "", leftEmoji: "👶🏻", rightLabel: "张明", rightPhoto: "", rightEmoji: "🧑🏻‍🚀" },
-        { pairId: "pair-2", leftLabel: "2011 老照片 #2", leftPhoto: "", leftEmoji: "👧🏻", rightLabel: "林晓", rightPhoto: "", rightEmoji: "👩🏻‍💻" },
-        { pairId: "pair-3", leftLabel: "2011 老照片 #3", leftPhoto: "", leftEmoji: "👦🏻", rightLabel: "王磊", rightPhoto: "", rightEmoji: "🧑🏻‍🍳" },
-        { pairId: "pair-4", leftLabel: "2011 老照片 #4", leftPhoto: "", leftEmoji: "🎓", rightLabel: "陈思", rightPhoto: "", rightEmoji: "👩🏻‍🎨" },
-        { pairId: "pair-5", leftLabel: "2011 老照片 #5", leftPhoto: "", leftEmoji: "🎒", rightLabel: "周航", rightPhoto: "", rightEmoji: "👨🏻‍🎤" },
-        { pairId: "pair-6", leftLabel: "2011 老照片 #6", leftPhoto: "", leftEmoji: "📷", rightLabel: "赵敏", rightPhoto: "", rightEmoji: "👩🏻‍🔬" },
+        { pairId: "pair-1", leftLabel: "照片 #1", leftPhoto: "", leftEmoji: "👶🏻", rightLabel: "张明", rightPhoto: "", rightEmoji: "🧑🏻‍🚀" },
+        { pairId: "pair-2", leftLabel: "照片 #2", leftPhoto: "", leftEmoji: "👧🏻", rightLabel: "林晓", rightPhoto: "", rightEmoji: "👩🏻‍💻" },
+        { pairId: "pair-3", leftLabel: "照片 #3", leftPhoto: "", leftEmoji: "👦🏻", rightLabel: "王磊", rightPhoto: "", rightEmoji: "🧑🏻‍🍳" },
+        { pairId: "pair-4", leftLabel: "照片 #4", leftPhoto: "", leftEmoji: "🎓", rightLabel: "陈思", rightPhoto: "", rightEmoji: "👩🏻‍🎨" },
+        { pairId: "pair-5", leftLabel: "照片 #5", leftPhoto: "", leftEmoji: "🎒", rightLabel: "周航", rightPhoto: "", rightEmoji: "👨🏻‍🎤" },
+        { pairId: "pair-6", leftLabel: "照片 #6", leftPhoto: "", leftEmoji: "📷", rightLabel: "赵敏", rightPhoto: "", rightEmoji: "👩🏻‍🔬" },
       ];
   return src;
 }
@@ -1578,7 +1578,7 @@ export function seedRehearsalDemoData(sessionId) {
       const stagesToCreate = [
         {
           type: "content",
-          title: "怀旧开场 · 老照片与现今轮播",
+          title: "开场 · 照片轮播",
           content_mode: "photo_carousel",
         },
         {
@@ -1667,7 +1667,7 @@ export function seedRehearsalDemoData(sessionId) {
         {
           type: "game",
           game_subtype: "match_photo_duel",
-          title: "照片连连看 · 新旧照片现场抢答",
+          title: "照片连连看 · 现场抢答",
           ranking_rule: "correct_count_desc",
           pairing_mode: "same_person",
           rank_rewards_json: JSON.stringify(DEFAULT_RANK_REWARDS),

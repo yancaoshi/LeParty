@@ -73,6 +73,9 @@ const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 db.exec(schema);
 
 // 抽奖可验算：下一次开奖的种子（保密）、每次开奖的指纹与票号名单、是否已向全场公布
+// 报名时照片1 / 照片2 是否必填，由管理员设置
+addColumnIfMissing("session", "photo1_required", "INTEGER NOT NULL DEFAULT 1");
+addColumnIfMissing("session", "photo2_required", "INTEGER NOT NULL DEFAULT 0");
 addColumnIfMissing("session", "ambient_json", "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing("lottery_round", "next_seed", "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing("lottery_draw", "commit_hash", "TEXT NOT NULL DEFAULT ''");
