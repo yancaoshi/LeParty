@@ -982,7 +982,7 @@ export function registerRealtimeHandlers(io, socket) {
     }
   });
 
-  // 待机画面切换（大标题 / 中场 / 结尾 / 篝火 / 气球）
+  // 待机画面切换（大标题 / 火焰拼字 / 星轨拼字 / 篝火星空 / 气球升空）
   socket.on("screen:ambient", async ({ sessionId, mode } = {}, ack) => {
     const config = await writeQueue.enqueue(() => saveAmbientConfig(sessionId, { mode }));
     if (!config) return ack?.({ ok: false, error: "session_not_found" });

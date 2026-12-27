@@ -17,10 +17,6 @@
       </div>
       <div class="mt-1.5 text-amber-200 font-bold" style="font-size: 2.4vh;">火势 {{ campfire.percent }}% · 已添 {{ campfire.taps }} 把柴</div>
     </div>
-    <button
-      @click="$emit('campfire', next.action)"
-      class="absolute bottom-4 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-black/45 border border-amber-300/40 text-amber-100 text-sm font-bold opacity-60 hover:opacity-100"
-    >{{ next.label }}</button>
   </div>
 </template>
 
@@ -32,21 +28,13 @@ const props = defineProps({
   config: { type: Object, required: true },
   campfire: { type: Object, required: true },
 });
-defineEmits(["campfire"]);
 
 const lit = computed(() => props.campfire.status === "launched");
-const next = computed(() => ({
-  idle: { action: "open", label: "🔥 开始添柴" },
-  gathering: { action: "launch", label: "✨ 立即升空" },
-  launched: { action: "reset", label: "↺ 重新燃起篝火" },
-}[props.campfire.status]));
 
 const canvas = ref(null);
-const phase = ref("idle");
-const caption = computed(() => {
-  if (props.campfire.status === "gathering") return "";
-  return { idle: "聚是一团火", rising: "散作满天星", words: "", end: `${props.config.startYear} — ${props.config.endYear}` }[phase.value];
-});
+const phase = ref("");
+// 篝火和星空不配说明文字，字拼好后只落款年份
+const caption = computed(() => (lit.value && phase.value === "end" ? `${props.config.startYear} — ${props.config.endYear}` : ""));
 
 let scene = null;
 let raf = 0;
@@ -65,12 +53,13 @@ function frame(ms) {
   phase.value = scene.update(now, dt, heat);
 }
 
-watch(lit, (on) => (on ? scene?.ignite(now - (window.__ambientOffset || 0)) : scene?.reset()));
-watch(() => props.config.finaleWords, () => lit.value && scene?.ignite(now - (window.__ambientOffset || 0)));
+const ignite = () => scene?.ignite(now - (window.__ambientOffset || 0), props.config.finaleWords);
+watch(lit, (on) => (on ? ignite() : scene?.reset()));
+watch(() => props.config.finaleWords, () => lit.value && ignite());
 
 onMounted(() => {
-  scene = createBonfire(canvas.value, props.config);
-  if (lit.value) scene.ignite(0);
+  scene = createBonfire(canvas.value);
+  if (lit.value) scene.ignite(0, props.config.finaleWords);
   raf = requestAnimationFrame(frame);
 });
 onBeforeUnmount(() => {

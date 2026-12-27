@@ -19,7 +19,7 @@
     <div
       v-if="activeView !== 'html5_game'"
       class="absolute inset-0"
-      style="background: radial-gradient(circle at center, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.58) 100%);"
+      :style="{ background: themeVeil(theme.surface_color, activeView !== 'standby') }"
     ></div>
     <ParticleCanvas
       v-if="hasEffect('particles') && activeView !== 'html5_game'"
@@ -27,33 +27,18 @@
       :count="40"
     />
 
-    <!-- Subtle Floating Sound / Fullscreen Controls (only visible on hover in corner) -->
-    <div class="fixed top-3 right-3 z-50 flex items-center gap-2 opacity-20 hover:opacity-100 transition-opacity">
-      <button
-        @click="toggleMute"
-        class="px-3 py-1.5 rounded-lg bg-black/60 border border-white/20 text-xs font-bold text-white backdrop-blur"
-      >
-        {{ muted ? "🔇 已静音" : "🔊 音效开" }}
-      </button>
-      <button
-        @click="toggleFullscreen"
-        class="px-3 py-1.5 rounded-lg bg-black/60 border border-white/20 text-xs font-bold text-white backdrop-blur"
-      >
-        ⛶ 全屏
-      </button>
-      <button
-        @click="toggleCornerQr"
-        class="px-3 py-1.5 rounded-lg bg-black/60 border border-white/20 text-xs font-bold text-white backdrop-blur"
-      >
-        {{ cornerQr ? "📱 隐藏二维码" : "📱 二维码" }}
-      </button>
-      <button
-        @click="cycleAmbient"
-        class="px-3 py-1.5 rounded-lg bg-black/60 border border-white/20 text-xs font-bold text-white backdrop-blur"
-      >
-        ✨ 待机：{{ { title: "大标题", fire: "中场", finale: "结尾", bonfire: "篝火", balloons: "气球" }[ambientMode] }}
-      </button>
-    </div>
+    <!-- 右上角唯一的控制按钮，其余功能都收在里面 -->
+    <ScreenMenu
+      :muted="muted"
+      :corner-qr="cornerQr"
+      :ambient-mode="ambientMode"
+      :campfire="activeView === 'standby' && ambientMode === 'bonfire' ? campfire : null"
+      @mute="toggleMute"
+      @fullscreen="toggleFullscreen"
+      @qr="toggleCornerQr"
+      @ambient="setAmbient"
+      @campfire="campfireControl"
+    />
 
     <!-- 右下角常驻加入二维码（扫码页本身已有大码，不重复显示） -->
     <div
@@ -81,36 +66,28 @@
           :title="theme.idle_title_text || session?.name || '聚会现场'"
           :subtitle="theme.idle_subtitle_text || ''"
           :wordart="theme.idle_title_style || 'gold-emboss'"
-          :logo="withBase(session?.event_logo?.fallbackPng || session?.event_logo?.lg || '/shared/assets/icons/icon-512.png')"
+          :logo="session?.event_logo"
           :campfire="campfire"
-          @campfire="campfireControl"
         />
       </div>
 
       <div v-else-if="activeView === 'standby'" class="flex-1 flex flex-col items-center justify-center text-center">
-        <picture class="block mb-6">
-          <source
-            v-if="String(session?.event_logo?.lg || '').endsWith('.webp')"
-            :srcset="withBase(session.event_logo.lg)"
-            type="image/webp"
-          />
-          <img
-            :src="withBase(session?.event_logo?.fallbackPng || session?.event_logo?.lg || '/shared/assets/icons/icon-512.png')"
-            alt="活动标志"
-            class="object-contain drop-shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all duration-300"
-            style="width: min(44vh, calc(13.5rem * var(--screen-media-scale))); height: min(44vh, calc(13.5rem * var(--screen-media-scale)));"
-          />
-        </picture>
+        <EventLogo
+          large
+          :logo="session?.event_logo"
+          class="mb-6 drop-shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all duration-300"
+          style="width: min(44vh, calc(13.5rem * var(--screen-media-scale))); height: min(44vh, calc(13.5rem * var(--screen-media-scale)));"
+        />
         <h1
           :class="[`wordart-${theme.idle_title_style || 'gold-emboss'}`, hasEffect('shimmer') ? 'anim-shimmer' : '']"
-          class="leading-tight max-w-[90%] transition-all duration-300"
+          class="leading-tight max-w-[90%] transition-[font-size] duration-300"
           style="font-size: calc(clamp(4.2rem, 7.2vw, 7.5rem) * var(--screen-font-scale));"
         >
           {{ theme.idle_title_text || session?.name || "聚会现场" }}
         </h1>
         <p
           v-if="theme.idle_subtitle_text"
-          class="mt-6 font-medium tracking-widest opacity-90 transition-all duration-300"
+          class="mt-6 font-medium tracking-widest opacity-90 transition-[font-size] duration-300"
           style="color: var(--theme-muted); font-size: calc(clamp(1.6rem, 2.6vw, 2.75rem) * var(--screen-font-scale));"
         >
           {{ theme.idle_subtitle_text }}
@@ -746,12 +723,14 @@
 
 <script setup>
 import AmbientStage from "./components/AmbientStage.vue";
+import ScreenMenu from "./components/ScreenMenu.vue";
 import ToastContainer from "@shared/components/ToastContainer.vue";
+import EventLogo from "@shared/components/EventLogo.vue";
 import { showToast } from "@shared/toast.js";
 import { matchPreset } from "@shared/matchGame.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import confetti from "canvas-confetti";
-import { applyThemeToRoot, backgroundFitClass, THEME_PRESETS } from "@shared/theme.js";
+import { applyThemeToRoot, backgroundFitClass, themeVeil, THEME_PRESETS } from "@shared/theme.js";
 import { createSocket, emitAck, resolveSessionId, apiFetch } from "@shared/socket.js";
 import { withBase } from "@shared/basePath.js";
 import { playSound, setMuted } from "@shared/sound.js";
@@ -963,9 +942,8 @@ function campfireControl(action) {
 function loadCampfire() {
   socket.emit("campfire:state", { sessionId: sessionId.value }, (r) => r?.ok && (campfire.value = r));
 }
-function cycleAmbient() {
-  const order = ["title", "fire", "finale", "bonfire", "balloons"];
-  socket.emit("screen:ambient", { sessionId: sessionId.value, mode: order[(order.indexOf(ambientMode.value) + 1) % order.length] });
+function setAmbient(mode) {
+  socket.emit("screen:ambient", { sessionId: sessionId.value, mode });
 }
 
 // 右下角二维码开关，记在本机，刷新后保持

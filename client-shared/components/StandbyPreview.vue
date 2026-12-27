@@ -12,7 +12,7 @@
     />
     <div
       class="absolute inset-0"
-      style="background: radial-gradient(circle at center, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.58) 100%);"
+      :style="{ background: themeVeil(theme.surface_color) }"
     ></div>
     <ParticleCanvas
       v-if="hasEffect('particles')"
@@ -20,11 +20,9 @@
       :count="compact ? 18 : 38"
     />
     <div class="relative z-10 px-6 flex flex-col items-center justify-center w-full">
-      <img
-        v-if="eventLogo"
-        :src="withBase(eventLogo.md || eventLogo.lg || '/shared/assets/icons/icon-512.png')"
-        alt="活动标志"
-        class="object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition-all duration-200"
+      <EventLogo
+        :logo="eventLogo"
+        class="drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition-all duration-200"
         :style="{
           width: compact ? `calc(4.2rem * ${mediaScale})` : `calc(13rem * ${mediaScale})`,
           height: compact ? `calc(4.2rem * ${mediaScale})` : `calc(13rem * ${mediaScale})`,
@@ -61,7 +59,9 @@
 <script setup>
 import { computed } from "vue";
 import ParticleCanvas from "./ParticleCanvas.vue";
+import EventLogo from "./EventLogo.vue";
 import { withBase } from "../basePath.js";
+import { backgroundFitClass, themeVeil } from "../theme.js";
 
 const props = defineProps({
   theme: { type: Object, required: true },

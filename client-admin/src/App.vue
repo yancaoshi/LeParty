@@ -4,20 +4,7 @@
     <div v-if="!staffUser" class="flex-1 flex items-center justify-center p-4">
       <div class="bg-[#131B2B] border border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-5 shadow-2xl">
         <div class="text-center space-y-2.5">
-          <picture class="block mx-auto w-44 h-44 sm:w-48 sm:h-48">
-            <source
-              v-if="String(brandingLogo?.lg || brandingLogo?.md || '').endsWith('.webp')"
-              :srcset="withBase(brandingLogo.lg || brandingLogo.md)"
-              type="image/webp"
-            />
-            <img
-              :src="withBase(brandingLogo?.fallbackPng || brandingLogo?.lg || brandingLogo?.md || '/shared/assets/icons/icon-512.png')"
-              alt="活动标志"
-              width="192"
-              height="192"
-              class="w-44 h-44 sm:w-48 sm:h-48 mx-auto object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
-            />
-          </picture>
+          <EventLogo :logo="brandingLogo" class="w-44 h-44 sm:w-48 sm:h-48 mx-auto drop-shadow-[0_10px_28px_rgba(0,0,0,0.55)]" />
           <h1 class="text-lg font-black text-white">乐聚互动 · LeParty 管理端登录</h1>
           <p class="text-xs text-slate-400">需要「管理员」角色账号登录</p>
         </div>
@@ -431,6 +418,7 @@ import { apiFetch } from "@shared/socket.js";
 import { showToast } from "@shared/toast.js";
 import AvatarBadge from "@shared/components/AvatarBadge.vue";
 import ToastContainer from "@shared/components/ToastContainer.vue";
+import EventLogo from "@shared/components/EventLogo.vue";
 import AttributionFooter from "@shared/components/AttributionFooter.vue";
 import ConfirmModal from "@shared/components/ConfirmModal.vue";
 import ThemePanel from "./components/ThemePanel.vue";

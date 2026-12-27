@@ -1,10 +1,10 @@
 <template>
   <div class="absolute inset-0 z-[5] overflow-hidden">
-    <BonfireStage v-if="mode === 'bonfire'" :config="config" :campfire="campfire" @campfire="$emit('campfire', $event)" />
+    <BonfireStage v-if="mode === 'bonfire'" :config="config" :campfire="campfire" />
     <canvas v-show="mode !== 'bonfire'" ref="canvas" class="absolute inset-0 w-full h-full"></canvas>
     <!-- 标题移到顶部 -->
     <div class="absolute top-0 inset-x-0 flex items-center justify-center gap-5 pt-5 px-40 pointer-events-none">
-      <img :src="logo" alt="活动标志" class="h-[11vh] w-[11vh] object-contain drop-shadow-lg" />
+      <EventLogo :logo="logo" class="h-[11vh] w-[11vh] shrink-0 drop-shadow-lg" />
       <div class="min-w-0">
         <h1 :class="`wordart-${wordart}`" class="leading-tight whitespace-nowrap px-4 -mx-4" style="font-size: calc(clamp(2rem, 6vh, 4.5rem));">{{ title }}</h1>
         <p v-if="subtitle" class="text-base md:text-xl tracking-widest opacity-85 truncate" style="color: var(--theme-muted);">{{ subtitle }}</p>
@@ -17,6 +17,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { createParticles } from "../ambient/particles.js";
 import { createBalloons } from "../ambient/balloons.js";
+import EventLogo from "@shared/components/EventLogo.vue";
 
 // three.js 体积大，进入篝火画面时才加载
 const BonfireStage = defineAsyncComponent(() => import("./BonfireStage.vue"));
@@ -28,10 +29,9 @@ const props = defineProps({
   title: { type: String, default: "" },
   subtitle: { type: String, default: "" },
   wordart: { type: String, default: "gold-emboss" },
-  logo: { type: String, required: true },
+  logo: { type: Object, default: null },
   campfire: { type: Object, default: () => ({ status: "idle", percent: 0, taps: 0 }) },
 });
-defineEmits(["campfire"]);
 
 const canvas = ref(null);
 let scene = null;

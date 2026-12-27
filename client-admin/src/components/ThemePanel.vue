@@ -202,17 +202,18 @@
         <label class="text-slate-400">大屏默认画面
           <select v-model="amb.mode" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white">
             <option value="title">居中大标题</option>
-            <option value="fire">中场 · 一团火满天星</option>
-            <option value="finale">结尾 · 期待重逢</option>
+            <option value="fire">火焰拼字</option>
+            <option value="finale">星轨拼字</option>
+            <option value="bonfire">篝火星空</option>
             <option value="balloons">气球升空</option>
           </select>
         </label>
         <label class="text-slate-400">当年<input v-model.number="amb.startYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
         <label class="text-slate-400">今年<input v-model.number="amb.endYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-        <label class="text-slate-400 col-span-2 md:col-span-3">中场拼字<input v-model="amb.fireWords" placeholder="30 相聚" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-        <label class="text-slate-400 col-span-2 md:col-span-3">结尾拼字<input v-model="amb.finaleWords" placeholder="期待 下次重逢" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+        <label class="text-slate-400 col-span-2 md:col-span-3">火焰拼字的文字<input v-model="amb.fireWords" placeholder="30 相聚" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+        <label class="text-slate-400 col-span-2 md:col-span-3">星轨拼字、篝火星空的文字<input v-model="amb.finaleWords" placeholder="期待 下次重逢" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
       </div>
-      <div class="text-slate-500">用空格分组，一组拼一次，轮流出现。每组 2～4 个字最清楚（最多 6 个字、6 组）。</div>
+      <div class="text-slate-500">用空格分组。火焰拼字、星轨拼字一次拼一组，轮流出现；篝火星空把所有字同时分行显示，总共 8 个字以内最清楚。每组最多 6 个字，最多 6 组。</div>
     </div>
   </div>
 </template>

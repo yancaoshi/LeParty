@@ -3,20 +3,7 @@
     <!-- ==================== AUTH / LOGIN VIEW ==================== -->
     <div v-if="!me && !profileOnlySession" class="flex-1 overflow-y-auto px-5 py-8 flex flex-col justify-center space-y-6">
       <div class="text-center space-y-2.5">
-        <picture class="block mx-auto w-44 h-44 sm:w-48 sm:h-48">
-          <source
-            v-if="String(session?.event_logo?.lg || session?.event_logo?.md || '').endsWith('.webp')"
-            :srcset="withBase(session.event_logo.lg || session.event_logo.md)"
-            type="image/webp"
-          />
-          <img
-            :src="withBase(session?.event_logo?.fallbackPng || session?.event_logo?.lg || session?.event_logo?.md || '/shared/assets/icons/icon-512.png')"
-            alt="活动标志"
-            width="192"
-            height="192"
-            class="w-44 h-44 sm:w-48 sm:h-48 mx-auto object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
-          />
-        </picture>
+        <EventLogo :logo="session?.event_logo" class="w-44 h-44 sm:w-48 sm:h-48 mx-auto drop-shadow-[0_10px_28px_rgba(0,0,0,0.55)]" />
         <h1 class="text-2xl font-black text-white tracking-tight">{{ session?.name || "乐聚互动 · LeParty" }}</h1>
         <p class="text-sm text-slate-400">乐聚多屏互动平台 · 答题 · 游戏 · 弹幕 · 抽奖</p>
       </div>
@@ -755,6 +742,7 @@ import { withBase } from "@shared/basePath.js";
 import { showToast } from "@shared/toast.js";
 import AvatarBadge from "@shared/components/AvatarBadge.vue";
 import ToastContainer from "@shared/components/ToastContainer.vue";
+import EventLogo from "@shared/components/EventLogo.vue";
 import AttributionFooter from "@shared/components/AttributionFooter.vue";
 import ProfileEditor from "@shared/components/ProfileEditor.vue";
 import ClassicMatchGame from "./components/ClassicMatchGame.vue";

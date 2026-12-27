@@ -54,20 +54,7 @@
         <div v-if="submitted" class="py-8 text-center space-y-5">
           <div class="relative mx-auto w-44 h-44 flex items-center justify-center">
             <div class="absolute inset-0 rounded-full bg-[#E5C57A]/15 blur-2xl pointer-events-none"></div>
-            <picture class="relative block w-44 h-44">
-              <source
-                v-if="String(eventLogo.lg || eventLogo.md || '').endsWith('.webp')"
-                :srcset="withBase(eventLogo.lg || eventLogo.md)"
-                type="image/webp"
-              />
-              <img
-                :src="withBase(eventLogo.fallbackPng || eventLogo.lg || eventLogo.md)"
-                alt="活动标志"
-                width="176"
-                height="176"
-                class="w-44 h-44 object-contain drop-shadow-[0_8px_28px_rgba(229,197,122,0.3)]"
-              />
-            </picture>
+            <EventLogo :logo="eventLogo" class="relative w-44 h-44 drop-shadow-[0_8px_28px_rgba(229,197,122,0.3)]" />
           </div>
           <div class="space-y-2">
             <h2 class="text-2xl font-black text-[#F3F5FB]">报名已提交</h2>
@@ -120,23 +107,13 @@
               ></div>
 
               <div class="relative flex flex-col items-center space-y-3">
-                <picture class="block">
-                  <source
-                    v-if="String(eventLogo.lg || eventLogo.md || '').endsWith('.webp')"
-                    :srcset="withBase(eventLogo.lg || eventLogo.md)"
-                    type="image/webp"
-                  />
-                  <img
-                    :src="withBase(eventLogo.fallbackPng || eventLogo.lg || eventLogo.md)"
-                    :alt="sessionName || '活动标志'"
-                    width="192"
-                    height="192"
-                    class="object-contain transition-transform"
-                    :class="eventLogo.isDefault
-                      ? 'w-24 h-24 drop-shadow-[0_6px_20px_rgba(240,78,122,0.4)]'
-                      : 'w-44 h-44 sm:w-48 sm:h-48 drop-shadow-[0_12px_32px_rgba(0,0,0,0.58)]'"
-                  />
-                </picture>
+                <EventLogo
+                  :logo="eventLogo"
+                  :alt="sessionName || '活动标志'"
+                  :class="eventLogo.isDefault
+                    ? 'w-32 h-32 drop-shadow-[0_6px_20px_rgba(240,78,122,0.4)]'
+                    : 'w-44 h-44 sm:w-48 sm:h-48 drop-shadow-[0_12px_32px_rgba(0,0,0,0.58)]'"
+                />
 
                 <div class="space-y-1">
                   <div
@@ -577,6 +554,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { apiFetch, resolveSessionId } from "@shared/socket.js";
 import { showToast } from "@shared/toast.js";
 import ToastContainer from "@shared/components/ToastContainer.vue";
+import EventLogo from "@shared/components/EventLogo.vue";
 import AttributionFooter from "@shared/components/AttributionFooter.vue";
 import ConfirmModal from "@shared/components/ConfirmModal.vue";
 import PhotoCropper from "@shared/components/PhotoCropper.vue";

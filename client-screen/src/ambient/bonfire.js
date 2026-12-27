@@ -1,76 +1,43 @@
-// 3D 篝火：平时一直燃烧，大家添柴时越烧越旺；升空后火星像烟花一样炸成彩色星空（看不出有字），
-// 镜头抬头，组成字的星星转为银白色，字才显现。
+// 3D 篝火：平时一直燃烧，大家添柴时越烧越旺；升空后火星像烟花一样炸开，镜头抬头仰望，是一片散乱的彩色星星。
+// 错位成像：每颗星都放在“终点视角”看向某个笔画的视线上，只是远近不同。镜头换到终点的角度时，
+// 星星才连成字，并一起变白。星星炸开后不再移动，天空里也没有多余的星。
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { layoutSkyText } from "./skyText.js";
 
 const LAUNCH_SPAN = 4.5; // 烟花陆续升空的时间
 const RISE = 1.8, BURST = 1.7; // 上升、炸开
-const REVEAL_AT = 12.5; // 第一组字开始显形
-const PERIOD = 14; // 之后每组字的间隔：变回彩色、挪位、再显形
-const MOVE = 3;
+const TURN_AT = 10.5, TURN = 6; // 仰望片刻后，镜头开始换角度
+const WHITEN_AT = 15.2, WHITEN = 1.6; // 快对准时一起变白
 const HUES = [[1, 0.25, 0.22], [1, 0.55, 0.1], [1, 0.86, 0.2], [0.3, 1, 0.4], [0.2, 0.92, 1], [0.35, 0.5, 1], [0.75, 0.4, 1], [1, 0.4, 0.75]];
-const SILVER = [0.86, 0.93, 1];
+const WHITE = [1, 1, 1];
 const FOV = 50;
 const CAM = new THREE.Vector3(0, 3, 15);
 const FIRE_LOOK = new THREE.Vector3(0, 2.7, 0);
-const ELEVATION = THREE.MathUtils.degToRad(42);
-const DIR = new THREE.Vector3(0, Math.sin(ELEVATION), -Math.cos(ELEVATION));
-const UP = new THREE.Vector3(0, Math.cos(ELEVATION), Math.sin(ELEVATION));
-const SKY_D = 30; // 拼字平面到镜头的距离
+const NEAR = 22, FAR = 70; // 星星离终点视角的远近范围
+const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+
+/** 仰望星空的镜头：始终看着星空中心。turn 从 0 到 1，由火堆旁仰望移到能看出字的角度 */
+const SKY_D = 40;
+const skyDir = (turn, out) => {
+  const elevation = THREE.MathUtils.degToRad(60 - 25 * turn), azimuth = THREE.MathUtils.degToRad(50 * turn);
+  return out.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation));
+};
+const SKY_CENTER = CAM.clone().addScaledVector(skyDir(0, new THREE.Vector3()), SKY_D);
+const skyEye = (turn, out) => skyDir(turn, out).multiplyScalar(-SKY_D).add(SKY_CENTER);
+const Y = new THREE.Vector3(0, 1, 0);
+// 终点视角（字在这里对齐）和它的朝向
+const END = skyEye(1, new THREE.Vector3());
+const END_DIR = skyDir(1, new THREE.Vector3());
+const END_RIGHT = new THREE.Vector3().crossVectors(END_DIR, Y).normalize();
+const END_UP = new THREE.Vector3().crossVectors(END_RIGHT, END_DIR);
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const smooth = (v) => { const k = clamp01(v); return k * k * (3 - 2 * k); };
-
-/** 把一组字变成稀疏的点：笔画内随机取点，彼此保持间距。点数只由字决定 */
-function sampleDots(text) {
-  const W = 900, H = 300;
-  const off = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const ctx = off.getContext("2d", { willReadFrequently: true });
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  // 用细笔画取点：每一笔大致是一串点，稀松但笔画多的字也认得出
-  ctx.font = "300 260px sans-serif";
-  const size = Math.floor(260 * Math.min(1, (W - 40) / ctx.measureText(text).width));
-  ctx.font = `300 ${size}px sans-serif`;
-  ctx.fillText(text, W / 2, H / 2 + 8);
-  const data = ctx.getImageData(0, 0, W, H).data;
-  const ink = [];
-  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (data[(y * W + x) * 4 + 3] > 160) ink.push([x, y]);
-  for (let i = ink.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ink[i], ink[j]] = [ink[j], ink[i]];
-  }
-  const gap = size * 0.047;
-  const taken = spacedSet(gap);
-  const points = ink.filter(([x, y]) => taken.add(x, y));
-  return {
-    points: points.map(([x, y]) => [(x - W / 2) / H, (y - H / 2) / H]),
-    halfWidth: points.reduce((m, p) => Math.max(m, Math.abs(p[0] - W / 2) / H), 0.5),
-    gap: gap / H,
-  };
-}
-
-/** 网格索引：只接受与已有点距离不小于 gap 的点 */
-function spacedSet(gap) {
-  const cells = new Map();
-  const near = (x, y) => {
-    const cx = Math.floor(x / gap), cy = Math.floor(y / gap);
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) {
-      for (const [px, py] of cells.get(`${i},${j}`) || []) if ((px - x) ** 2 + (py - y) ** 2 < gap * gap) return true;
-    }
-    return false;
-  };
-  const put = (x, y) => {
-    const key = `${Math.floor(x / gap)},${Math.floor(y / gap)}`;
-    if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push([x, y]);
-  };
-  return { put, add: (x, y) => (near(x, y) ? false : (put(x, y), true)) };
-}
 
 /** 发光圆点：大小和颜色逐个指定 */
 function glowPoints(count, additive = true) {
@@ -178,7 +145,7 @@ function buildCamp(scene) {
   return light;
 }
 
-export function createBonfire(canvas, config) {
+export function createBonfire(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
   const scene = new THREE.Scene();
@@ -196,16 +163,6 @@ export function createBonfire(canvas, config) {
   const flames = [flameLayer(3.4, 4.6, 1.3, -0.2), flameLayer(2.5, 3.6, 7.9, 0.15), flameLayer(1.6, 2.5, 4.2, 0.45)];
   flames.forEach((f) => scene.add(f.mesh));
 
-  // 背景星空
-  const sky = glowPoints(1600);
-  const twinkle = [];
-  for (let i = 0; i < 1600; i++) {
-    const a = rand(-Math.PI, Math.PI), e = Math.asin(rand(0.03, 1)), r = 160;
-    sky.pos.set([Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r], i * 3);
-    twinkle.push({ phase: rand(0, 7), speed: rand(0.4, 1.6), base: rand(0.25, 0.8), size: rand(0.5, 1.3) * (Math.random() < 0.04 ? 2.4 : 1) });
-  }
-  scene.add(sky.points);
-
   // 随时飘起的火星
   const embers = glowPoints(420);
   const sparks = Array.from({ length: 420 }, () => ({ life: Math.random(), speed: rand(0.18, 0.5), a: rand(0, 6.28), r: Math.random(), size: rand(0.05, 0.13) }));
@@ -213,86 +170,66 @@ export function createBonfire(canvas, config) {
 
   // 升空的星星
   let rise = null;
-  const words = String(config.finaleWords).split(/\s+/).filter(Boolean);
+  let words = [];
   let stars = [];
-  let layouts = [];
-  let visW = 40, visH = 2 * SKY_D * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const skyPoint = (x, y) => CAM.clone().addScaledVector(DIR, SKY_D).addScaledVector(UP, y).add(new THREE.Vector3(x, 0, 0));
-  /** 沿视线前后挪一点：屏幕上位置不变，但有远近层次 */
-  const along = (point, k) => point.sub(CAM).multiplyScalar(k).add(CAM);
-
-  /** 每组字一套星位：组成字的点 + 同样疏密的陪衬星，彩色时混在一起看不出字 */
-  function layout(word) {
-    const { points, halfWidth, gap } = sampleDots(word);
-    const fit = Math.min(visH * 0.5, (visW * 0.4) / halfWidth);
-    const spacing = gap * fit;
-    const taken = spacedSet(spacing * 1.05);
-    const letters = points.map(([x, y]) => {
-      const px = x * fit, py = -y * fit;
-      taken.put(px, py);
-      return { x: px, y: py, letter: true, pos: skyPoint(px, py), k: 1 };
-    });
-    const others = [];
-    for (let i = 0; i < 60000 && others.length < 5000; i++) {
-      const px = rand(-0.62, 0.62) * visW, py = rand(-0.52, 0.62) * visH;
-      if (!taken.add(px, py)) continue;
-      const k = rand(0.97, 1.25);
-      others.push({ x: px, y: py, letter: false, pos: along(skyPoint(px, py), k), k });
-    }
-    return letters.concat(others);
-  }
 
   function prepare() {
-    visW = visH * camera.aspect;
-    layouts = (words.length ? words : ["重逢"]).map(layout);
-    const count = Math.max(...layouts.map((l) => l.length));
-    for (const list of layouts) {
-      while (list.length < count) list.push({ x: rand(-0.6, 0.6) * visW, y: rand(-0.5, 0.6) * visH, letter: false, pos: null, k: 1 });
-      for (const slot of list) slot.pos ||= skyPoint(slot.x, slot.y);
-      // 打乱顺序，挪位时各奔东西
-      for (let i = list.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [list[i], list[j]] = [list[j], list[i]];
+    // 坐标用视角的正切值：乘以距离就是空间位置。上方留给标题，下方留给字幕
+    const { points, gap } = layoutSkyText(words, 2 * TAN * camera.aspect * 0.84, 2 * TAN * 0.6);
+    // 镜头刚抬头时的视角，用来检查星星看起来够不够散
+        const view = new THREE.Matrix4().lookAt(CAM, SKY_CENTER, Y).setPosition(CAM).invert();
+    const seen = [];
+    const p = new THREE.Vector3();
+    stars = points.map(({ x, y }) => {
+      const ray = END_DIR.clone().addScaledVector(END_RIGHT, x).addScaledVector(END_UP, y - TAN * 0.06);
+      // 沿视线试几个远近，取仰望时离其他星最远的一个：分布均匀，又看不出规律
+      let best = null;
+      for (let i = 0; i < 12; i++) {
+        const depth = rand(NEAR, FAR);
+        p.copy(END).addScaledVector(ray, depth).applyMatrix4(view);
+        const sx = p.x / -p.z, sy = p.y / -p.z;
+        const outside = Math.max(0, Math.abs(sx) - TAN * camera.aspect * 0.95) + Math.max(0, Math.abs(sy) - TAN * 0.92);
+        let room = 1;
+        for (const o of seen) room = Math.min(room, (o.sx - sx) ** 2 + (o.sy - sy) ** 2);
+        const score = room - outside * 10;
+        if (!best || score > best.score) best = { depth, sx, sy, score };
       }
-    }
-    // 烟花的炸点：天空里错开排布，每颗星从最近的炸点散出
-    const shells = [];
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 5; col++) {
-        shells.push({ x: (col / 4 - 0.5) * visW * 0.82 + rand(-2.5, 2.5), y: (row / 2 - 0.5) * visH * 0.62 + rand(-2, 2) });
-      }
-    }
-    shells.sort(() => Math.random() - 0.5);
-    shells.forEach((shell, i) => {
-      shell.delay = 0.4 + (i / shells.length) * LAUNCH_SPAN + rand(0, 0.3);
-      shell.pos = skyPoint(shell.x, shell.y);
-    });
-    stars = layouts[0].map((slot) => {
-      let shell = shells[0], best = Infinity;
-      for (const c of shells) {
-        const d = (c.x - slot.x) ** 2 + (c.y - slot.y) ** 2 + rand(0, 12);
-        if (d < best) { best = d; shell = c; }
-      }
+      seen.push(best);
       return {
-        shell,
+        sx: best.sx, sy: best.sy,
+        pos: END.clone().addScaledVector(ray, best.depth),
         from: new THREE.Vector3(rand(-0.5, 0.5), rand(1.2, 3), rand(-0.4, 0.4)),
         jitter: new THREE.Vector3(rand(-0.45, 0.45), rand(-0.45, 0.45), rand(-0.3, 0.3)),
         lag: Math.random(),
         hue: HUES[Math.floor(Math.random() * HUES.length)],
-        size: rand(0.2, 0.3),
+        size: gap * best.depth * rand(0.8, 1.3), // 越远越大，终点看去大小相近
         phase: rand(0, 7),
       };
     });
+    // 烟花的炸点：仰望时彼此错开，每颗星从最近的炸点散出
+    const shells = [];
+    for (let tries = 0; tries < 400 && shells.length < 16; tries++) {
+      const c = stars[Math.floor(Math.random() * stars.length)];
+      if (shells.every((o) => Math.hypot(o.sx - c.sx, o.sy - c.sy) > TAN * 0.32)) shells.push({ sx: c.sx, sy: c.sy, pos: c.pos });
+    }
+    shells.forEach((shell, i) => { shell.delay = 0.4 + (i / shells.length) * LAUNCH_SPAN + rand(0, 0.3); });
+    for (const star of stars) {
+      let best = Infinity;
+      for (const c of shells) {
+        const d = Math.hypot(c.sx - star.sx, c.sy - star.sy) + rand(0, 0.08);
+        if (d < best) { best = d; star.shell = c; }
+      }
+    }
     if (rise) { scene.remove(rise.points); rise.points.geometry.dispose(); rise.mat.dispose(); }
     rise = glowPoints(stars.length);
-    rise.mat.uniforms.scale.value = sky.mat.uniforms.scale.value;
+    rise.mat.uniforms.scale.value = embers.mat.uniforms.scale.value;
     scene.add(rise.points);
   }
 
   let ignitedAt = null;
   let size = "";
   let heat = 0;
-  const tmp = new THREE.Vector3(), mid = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), mid = new THREE.Vector3(), look = new THREE.Matrix4(), aim = new THREE.Quaternion();
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -303,70 +240,41 @@ export function createBonfire(canvas, config) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const scale = (h * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
-    for (const p of [sky, embers, rise]) if (p) p.mat.uniforms.scale.value = scale;
+    for (const p of [embers, rise]) if (p) p.mat.uniforms.scale.value = scale;
     if (ignitedAt !== null) prepare();
   }
 
   /** 升空后第 s 秒，逐颗算位置和颜色 */
   function paintStar(i, s, t) {
     const star = stars[i];
-    const n = layouts.length;
-    const index = Math.max(0, Math.min(n - 1, Math.floor((s - (REVEAL_AT + PERIOD - MOVE - 2)) / PERIOD) + 1));
-    const slot = layouts[index][i];
-    const local = s - (REVEAL_AT + index * PERIOD); // 相对本组字显形时刻
     const age = s - star.shell.delay - star.lag * 0.12;
-    let bright = 1, sizeK = 1;
+    let bright, size;
     let r = 1, g = 0.5, b = 0.12;
 
-    if (index === 0 && age < RISE) {
+    if (age < RISE) {
       // 上升：一簇橙色火星
       const k = clamp01(age / RISE);
-      const e = 1 - (1 - k) ** 2;
-      tmp.copy(star.from).lerp(star.shell.pos, e).addScaledVector(star.jitter, 0.5 + k);
+      tmp.copy(star.from).lerp(star.shell.pos, 1 - (1 - k) ** 2).addScaledVector(star.jitter, 0.5 + k);
       tmp.x += Math.sin(s * 9 + star.phase) * 0.12;
       bright = age > 0 ? 0.9 : 0;
-      sizeK = 0.8;
-    } else if (index === 0 && age < RISE + BURST) {
-      // 炸开：各自的颜色
-      const k = (age - RISE) / BURST;
-      tmp.copy(star.shell.pos).addScaledVector(star.jitter, 1.5 * (1 - k)).lerp(slot.pos, 1 - (1 - k) ** 3);
+      size = 0.25 + (star.size * 1.2 - 0.25) * k * k;
+    } else {
+      // 炸开：带着各自的颜色散开，落定后不再移动
+      const k = clamp01((age - RISE) / BURST);
+      tmp.copy(star.shell.pos).addScaledVector(star.jitter, 1.5 * (1 - k)).lerp(star.pos, 1 - (1 - k) ** 3);
       tmp.y -= Math.sin(k * Math.PI) * 0.5;
       const c = smooth(k * 3);
-      r = 1 + (star.hue[0] - 1) * c; g = 0.5 + (star.hue[1] - 0.5) * c; b = 0.12 + (star.hue[2] - 0.12) * c;
-      bright = 1.25 - k * 0.25;
-      sizeK = 1.5 - k * 0.5;
-    } else {
-      tmp.copy(slot.pos);
-      if (index > 0) {
-        const m = smooth((s - (REVEAL_AT + index * PERIOD - MOVE - 2) - star.lag * 0.6) / MOVE);
-        if (m < 1) tmp.copy(layouts[index - 1][i].pos).lerp(slot.pos, m);
-      }
-      // 从左到右扫过，组成字的星星转银白，其余暗下去
-      const shown = smooth((local - (slot.x / visW + 0.5) * 1.6 - star.lag * 0.4) / 1.4);
-      const hide = index > 0 ? smooth((local + MOVE + 2) / 1.2) : 1;
-      const prev = index > 0 ? layouts[index - 1][i].letter : false;
-      [r, g, b] = star.hue;
-      bright = 0.62 + 0.2 * Math.sin(t * (1.2 + star.lag * 2) + star.phase);
-      if (hide < 1) {
-        // 上一组字先变回彩色
-        const was = prev ? SILVER : star.hue;
-        const dim = prev ? 1.25 : 0.14;
-        r = was[0] + (r - was[0]) * hide; g = was[1] + (g - was[1]) * hide; b = was[2] + (b - was[2]) * hide;
-        bright = dim + (bright - dim) * hide;
-        sizeK = (prev ? 1.45 : 0.75) + (1 - (prev ? 1.45 : 0.75)) * hide;
-      }
-      if (slot.letter) {
-        r += (SILVER[0] - r) * shown; g += (SILVER[1] - g) * shown; b += (SILVER[2] - b) * shown;
-        bright += (1.15 + 0.15 * Math.sin(t * 2.4 + star.phase * 2) - bright) * shown;
-        sizeK *= 1 + 0.45 * shown;
-      } else {
-        bright *= 1 - 0.83 * shown;
-        sizeK *= 1 - 0.25 * shown;
-      }
+      r += (star.hue[0] - r) * c; g += (star.hue[1] - g) * c; b += (star.hue[2] - b) * c;
+      const white = smooth((s - WHITEN_AT) / WHITEN);
+      r += (WHITE[0] - r) * white; g += (WHITE[1] - g) * white; b += (WHITE[2] - b) * white;
+      // 彩色时各闪各的；变白后亮度基本一致，只留轻微星光
+      const twinkle = Math.sin(t * (1.2 + star.lag * 2) + star.phase);
+      bright = 1.25 - k * 0.4 + twinkle * 0.2 * k * (1 - white * 0.6) + white * 0.25;
+      size = star.size * (1.2 + white * 0.15);
     }
     rise.pos[i * 3] = tmp.x; rise.pos[i * 3 + 1] = tmp.y; rise.pos[i * 3 + 2] = tmp.z;
     rise.color[i * 3] = r * bright; rise.color[i * 3 + 1] = g * bright; rise.color[i * 3 + 2] = b * bright;
-    rise.size[i] = star.size * sizeK * slot.k;
+    rise.size[i] = size;
   }
 
   function update(t, dt, target = 0) {
@@ -385,8 +293,10 @@ export function createBonfire(canvas, config) {
       f.mesh.scale.set(f.width * (1 + flare * 0.8) * flicker, f.height * grow * flicker, 1);
     }
     light.intensity = 40 * flicker * (1 + flare * 0.6);
-    // 显字时收一点辉光，点与点之间不糊在一起
-    bloom.strength = 0.75 - flare * 0.3 - (s > REVEAL_AT ? smooth((s - REVEAL_AT) / 2) * 0.25 : 0);
+    // 看天空时收一点辉光，点与点之间不糊在一起
+    bloom.strength = 0.75 - flare * 0.3 - smooth((s - 4) / 4) * 0.3 - smooth((s - WHITEN_AT) / WHITEN) * 0.2;
+    // 镜头抬起后火星渐隐，不飘进天空混在字里
+    const emberFade = 1 - smooth((s - 3) / 3);
 
     sparks.forEach((p, i) => {
       p.life += dt * p.speed * (1 + flare * 1.6);
@@ -399,18 +309,11 @@ export function createBonfire(canvas, config) {
         0.7 + p.life * (4.5 + flare * 9) * (0.55 + p.r * 0.45),
         Math.sin(p.a) * spread * 0.5,
       ], i * 3);
-      const fade = (1 - p.life) * (on ? 1 : 0);
+      const fade = (1 - p.life) * (on ? 1 : 0) * emberFade;
       embers.color.set([1.0 * fade, (0.55 - p.life * 0.35) * fade, 0.12 * fade], i * 3);
       embers.size[i] = p.size * (1 + flare * 0.5);
     });
     embers.commit();
-
-    twinkle.forEach((p, i) => {
-      const b = p.base * (0.7 + 0.3 * Math.sin(t * p.speed + p.phase));
-      sky.color.set([b * 0.82, b * 0.88, b], i * 3);
-      sky.size[i] = p.size;
-    });
-    sky.commit();
 
     if (rise) rise.points.visible = s >= 0;
     if (s >= 0) {
@@ -418,22 +321,26 @@ export function createBonfire(canvas, config) {
       rise.commit();
     }
 
-    // 镜头：先稍稍后退，再慢慢抬头看向星空
+    // 镜头：先稍稍后退，由平视抬头仰望，再移到字对齐的角度
     const back = s < 0 ? 0 : smooth(s / 4);
     const tilt = s < 0 ? 0 : smooth((s - 1.8) / 6);
-    camera.position.set(Math.sin(t * 0.12) * 0.35 * (1 - tilt), CAM.y, CAM.z - 2 + back * 2);
-    tmp.copy(CAM).addScaledVector(DIR, SKY_D);
-    camera.lookAt(mid.copy(FIRE_LOOK).lerp(tmp, tilt));
+    const turn = s < 0 ? 0 : smooth((s - TURN_AT) / TURN);
+    camera.position.set(Math.sin(t * 0.12) * 0.35, CAM.y, CAM.z - 2 + back * 2);
+    camera.quaternion.setFromRotationMatrix(look.lookAt(camera.position, FIRE_LOOK, camera.up));
+    if (tilt > 0) {
+      camera.position.lerp(skyEye(turn, mid), tilt);
+      camera.quaternion.slerp(aim.setFromRotationMatrix(look.lookAt(mid, SKY_CENTER, Y)), tilt);
+    }
     composer.render();
 
-    if (s < 0) return "idle";
-    if (s < REVEAL_AT - 2) return "rising";
-    return s > REVEAL_AT + (layouts.length - 1) * PERIOD + 3 ? "end" : "words";
+    return s > WHITEN_AT + WHITEN + 2 ? "end" : "";
   }
 
   return {
     update,
-    ignite(t) {
+    ignite(t, text) {
+      words = String(text).split(/\s+/).filter(Boolean);
+      if (!words.length) words = ["重逢"];
       resize();
       prepare();
       ignitedAt = t;

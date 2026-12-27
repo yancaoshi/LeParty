@@ -3,6 +3,16 @@ export function backgroundFitClass(url) {
   return /bg-(crimson|neon)\.jpg$/.test(url || "") ? "h-[115%] object-top" : "h-full";
 }
 
+/** 盖在背景图上的一层压暗，让文字清楚。深色主题用黑色暗角；明亮的主题用自己的底色，才不会发暗。
+ *  busy：答题、榜单等内容铺满画面时，明亮的主题盖厚一些 */
+export function themeVeil(surface, busy = false) {
+  const hex = surface || "#22070D";
+  if (luminance(hex) < 0.03) return "radial-gradient(circle at center, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.58) 100%)";
+  const { r, g, b } = hexToRgb(hex);
+  const [center, edge] = busy ? [0.62, 0.55] : [0.4, 0.12];
+  return `radial-gradient(circle at center, rgba(${r},${g},${b},${center}) 0%, rgba(${r},${g},${b},${edge}) 75%)`;
+}
+
 export const THEME_PRESETS = {
   crimson: {
     preset_key: "crimson",
@@ -21,6 +31,57 @@ export const THEME_PRESETS = {
     background_asset_url: "/shared/assets/bg-crimson.jpg",
     idle_title_style: "gold-emboss",
   },
+  newyear: {
+    preset_key: "newyear",
+    name: "新春大红",
+    tag: "新春 / 开年活动",
+    primary_color: "#D81E2C",
+    accent_color: "#FFD566",
+    surface_color: "#A90F1E",
+    card_color: "rgba(128, 8, 20, 0.82)",
+    card_border_color: "rgba(255, 213, 102, 0.5)",
+    text_color: "#FFF8EC",
+    muted_color: "#FFE3C2",
+    glow_color: "rgba(255, 213, 102, 0.55)",
+    particle_color: "rgba(255, 213, 102, 0.8)",
+    background_mode: "preset",
+    background_asset_url: "/shared/assets/bg-newyear.jpg",
+    idle_title_style: "gold-emboss",
+  },
+  gala: {
+    preset_key: "gala",
+    name: "鎏金盛典",
+    tag: "颁奖 / 周年晚会",
+    primary_color: "#B4530C",
+    accent_color: "#FFD36B",
+    surface_color: "#2A1405",
+    card_color: "rgba(62, 32, 8, 0.84)",
+    card_border_color: "rgba(255, 211, 107, 0.45)",
+    text_color: "#FFF9EA",
+    muted_color: "#F0D5A6",
+    glow_color: "rgba(255, 211, 107, 0.55)",
+    particle_color: "rgba(255, 220, 130, 0.8)",
+    background_mode: "preset",
+    background_asset_url: "/shared/assets/bg-gala.jpg",
+    idle_title_style: "gold-emboss",
+  },
+  starlight: {
+    preset_key: "starlight",
+    name: "星光之夜",
+    tag: "企业晚宴 / 发布会",
+    primary_color: "#3454E0",
+    accent_color: "#FFE3A0",
+    surface_color: "#0A1240",
+    card_color: "rgba(16, 28, 88, 0.82)",
+    card_border_color: "rgba(170, 196, 255, 0.45)",
+    text_color: "#FFFFFF",
+    muted_color: "#C3D2FF",
+    glow_color: "rgba(140, 175, 255, 0.6)",
+    particle_color: "rgba(200, 220, 255, 0.8)",
+    background_mode: "preset",
+    background_asset_url: "/shared/assets/bg-starlight.jpg",
+    idle_title_style: "minimal-bold",
+  },
   neon: {
     preset_key: "neon",
     name: "赛博霓虹",
@@ -37,23 +98,6 @@ export const THEME_PRESETS = {
     background_mode: "preset",
     background_asset_url: "/shared/assets/bg-neon.jpg",
     idle_title_style: "neon-glow",
-  },
-  ink: {
-    preset_key: "ink",
-    name: "青墨雅韵",
-    tag: "怀旧同学聚会",
-    primary_color: "#1E6F6B",
-    accent_color: "#E5C586",
-    surface_color: "#0C1C1D",
-    card_color: "rgba(15, 36, 38, 0.82)",
-    card_border_color: "rgba(229, 197, 134, 0.38)",
-    text_color: "#F6EFE2",
-    muted_color: "#A7C4C2",
-    glow_color: "rgba(229, 197, 134, 0.45)",
-    particle_color: "rgba(229, 197, 134, 0.65)",
-    background_mode: "preset",
-    background_asset_url: "/shared/assets/bg-ink.jpg",
-    idle_title_style: "ink-brush",
   },
   party: {
     preset_key: "party",

@@ -1,6 +1,6 @@
-// 头像 + 光点的粒子舞台。两套剧本：
-//   fire   中场：一团火 → 满天星 → 拼字 → 再燃起
-//   finale 结尾：当年合影 → 岁月流转各奔东西 → 重新汇聚拼字，期待下次重逢
+// 光点的粒子舞台。两种效果：
+//   fire   火焰拼字：一团火 → 炸开成漫天光点 → 拼字 → 再燃起（只有光点，没有头像和说明文字）
+//   finale 星轨拼字：头像站成当年合影 → 沿星轨远去 → 头像隐去，光点汇聚拼字
 // 不限总时长，一直循环。
 import { faceSprite, nameTag, sample } from "./sprites.js";
 
@@ -57,7 +57,7 @@ export function createParticles(script, people, config) {
   const intro = script === "fire"
     ? [{ key: "fire", time: 22 }, { key: "burst", time: 9 }, { key: "stars", time: 20 }]
     : [{ key: "photo", time: 14 }, { key: "years", time: 18 }, { key: "orbit", time: 10 }];
-  // 结尾剧本最后一组字多停一会儿
+  // 星轨拼字的最后一组字多停一会儿
   const phases = [
     ...intro,
     ...words.map((word, i) => ({ key: "word", word, index: i, time: WORD_TIME + (script === "finale" && i === words.length - 1 ? 10 : 0) })),
@@ -69,7 +69,7 @@ export function createParticles(script, people, config) {
 
   /** 每一轮换一批人 */
   function cast() {
-    const chosen = sample(people, FACES);
+    const chosen = script === "fire" ? [] : sample(people, FACES);
     particles = Array.from({ length: chosen.length + SPARKS }, (_, i) => {
       const person = chosen[i];
       return {
@@ -107,7 +107,7 @@ export function createParticles(script, people, config) {
     const spotlight = (phase.key === "stars" || phase.key === "orbit") && faces ? Math.floor(local / 3) % faces : -1;
     let shape = null;
     if (phase.key === "word") {
-      if (!shapes.has(phase.word)) shapes.set(phase.word, sampleWord(phase.word, FACES + SPARKS));
+      if (!shapes.has(phase.word)) shapes.set(phase.word, sampleWord(phase.word, SPARKS));
       shape = shapes.get(phase.word);
     }
     const cols = Math.max(1, Math.ceil(Math.sqrt(faces * 2.2)));
@@ -160,13 +160,13 @@ export function createParticles(script, people, config) {
         alpha = phase.key === "orbit" ? 0.45 + 0.4 * Math.abs(Math.sin(t * (0.4 + p.c) + p.a * 9)) : 0.9;
         scale = isFace ? 0.78 - radius * 0.25 : 0.7;
       } else {
-        const point = shape.points[i % shape.points.length] || [0, 0];
+        const point = shape.points[Math.max(0, i - faces) % shape.points.length] || [0, 0];
         const fit = Math.min(S * 1.02, (w * 0.46) / shape.halfWidth);
         tx = cx + point[0] * fit + Math.sin(t * 1.3 + p.a * 20) * 3;
         ty = cy - S * 0.04 + point[1] * fit + Math.cos(t * 1.1 + p.b * 20) * 3;
         rate = local < 3 ? 0.4 + local * 0.9 : 3;
-        // 汉字笔画细，头像缩小，只点缀其上
-        alpha = isFace ? 0.95 : 0.9;
+        // 头像拼不出笔画，拼字时隐去，字只由光点组成
+        alpha = isFace ? (phase.index ? 0 : 1 - clamp01(local / 1.5)) : 0.9;
         scale = isFace ? 0.45 : 0.8;
       }
       if (i === spotlight) { alpha = 1; scale = 1.8; }
@@ -222,8 +222,6 @@ export function createParticles(script, people, config) {
       ctx.fillText(text, cx, y);
     };
     const bottom = h * 0.93;
-    if (phase.key === "fire") line("聚是一团火", bottom, 40);
-    if (phase.key === "stars") line("散作满天星", bottom, 40);
     if (phase.key === "photo") line(`${config.startYear} · 那一年的我们`, bottom, 40);
     if (phase.key === "years") {
       line(String(Math.round(config.startYear + span * clamp01(k * 1.1))), cy, 140, fade * 0.92);
