@@ -46,6 +46,7 @@
     <!-- ==================== MODE A: NEW REGISTRATION ==================== -->
     <template v-if="pageMode === 'register'">
       <main
+        ref="stepMain"
         class="flex-1 overflow-y-auto px-5 py-5"
         @touchstart.passive="onStepTouchStart"
         @touchend.passive="onStepTouchEnd"
@@ -71,7 +72,7 @@
               前往观众端登录
             </a>
             <div v-else class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-emerald-200 text-sm leading-relaxed">
-              预报名信息已保存！活动现场扫码后，用刚才设置的手机号或用户名与密码登录即可参与互动。
+              报名信息已保存！活动现场扫码后，用刚才设置的手机号或用户名与密码登录即可参与互动。
             </div>
             <button
               type="button"
@@ -92,7 +93,7 @@
 
         <!-- STEP 1-3 kept mounted via v-show so photos & crop state never vanish on Back/Next -->
         <template v-else>
-          <!-- STEP 1: Ceremonial Event Crest Hero Card -> Phone -> Username -> Password x2 -> Security Question -->
+          <!-- STEP 1: Event Crest Hero Card -> Photo 1 (Required recent) + Photo 2 (Optional old, cannot duplicate Photo 1) -->
           <div v-show="step === 1" class="space-y-4">
             <div
               class="relative overflow-hidden rounded-3xl px-5 py-6 text-center border shadow-xl"
@@ -124,13 +125,45 @@
                   </div>
                   <div class="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E5C57A]/90">
                     <span class="w-6 h-px bg-[#E5C57A]/40"></span>
-                    <span>活动预报名登记</span>
+                    <span>活动报名登记</span>
                     <span class="w-6 h-px bg-[#E5C57A]/40"></span>
                   </div>
                 </div>
               </div>
             </div>
 
+            <div class="p-3.5 rounded-2xl bg-[#11182B]/90 border border-[#38D9F5]/25 text-[#C7D2E7] text-sm leading-relaxed">
+              请先选好照片，再填写资料。需要 1 张近期照片；当年的老照片选填，以后也可以在「修改资料」里补上。
+            </div>
+
+            <PhotoCropper
+              ref="photo1Ref"
+              label="照片1"
+              hint="请上传近期照片（必填），上传后可单指拖动、双指捏合缩放调整构图。"
+              placeholder="点击此处上传近期照片"
+              :min-size="512"
+              :output-size="512"
+              required
+              :forbid-signature="photo2Sig"
+              @cropped="(url) => (form.photoNowDataUrl = url)"
+              @signature="(sig) => (photo1Sig = sig)"
+            />
+            <PhotoCropper
+              ref="photo2Ref"
+              label="照片2"
+              hint="请上传当年老照片，不能与照片1相同（选填；如果不填写，某些互动游戏可能无法参与）。"
+              placeholder="点击此处上传当年老照片（选填）"
+              :min-size="512"
+              :output-size="512"
+              :required="false"
+              :forbid-signature="photo1Sig"
+              @cropped="(url) => (form.photoOldDataUrl = url)"
+              @signature="(sig) => (photo2Sig = sig)"
+            />
+          </div>
+
+          <!-- STEP 2: Phone -> Username -> Password x2 -> Security Question -->
+          <div v-show="step === 2" class="space-y-4">
             <div class="p-3.5 rounded-2xl bg-[#11182B]/90 border border-[#38D9F5]/25 text-[#C7D2E7] text-xs sm:text-sm leading-relaxed">
               设置一个好记的临时密码即可（请勿使用银行或常用重要密码，现场仅用于登录和换手机找回积分，不发短信验证码）。
             </div>
@@ -271,8 +304,8 @@
             </div>
           </div>
 
-          <!-- STEP 2: Real Info (Class/Dorm/Dept FIRST -> Real Name -> Unique Student/Employee ID) -->
-          <div v-show="step === 2" class="space-y-4">
+          <!-- STEP 3: Real Info (Class/Dorm/Dept FIRST -> Real Name -> Unique Student/Employee ID) -->
+          <div v-show="step === 3" class="space-y-4">
             <div class="p-3.5 rounded-2xl bg-[#11182B]/90 border border-[#FBBF54]/30 text-[#FDE68A] text-xs sm:text-sm leading-relaxed">
               请填写真实信息，方便老同学或同事在现场认出你，抽奖中奖后主持人也将据此核对发奖。
             </div>
@@ -341,34 +374,6 @@
                 </div>
               </div>
             </div>
-          </div>
-
-          <!-- STEP 3: Photo 1 (Required recent) + Photo 2 (Optional old, cannot duplicate Photo 1) -->
-          <div v-show="step === 3" class="space-y-4">
-            <PhotoCropper
-              ref="photo1Ref"
-              label="照片1"
-              hint="请上传近期照片（必填），上传后可单指拖动、双指捏合缩放调整构图。"
-              placeholder="点击此处上传近期照片"
-              :min-size="512"
-              :output-size="512"
-              required
-              :forbid-signature="photo2Sig"
-              @cropped="(url) => (form.photoNowDataUrl = url)"
-              @signature="(sig) => (photo1Sig = sig)"
-            />
-            <PhotoCropper
-              ref="photo2Ref"
-              label="照片2"
-              hint="请上传当年老照片，不能与照片1相同（选填；如果不填写，某些互动游戏可能无法参与）。"
-              placeholder="点击此处上传当年老照片（选填）"
-              :min-size="512"
-              :output-size="512"
-              :required="false"
-              :forbid-signature="photo1Sig"
-              @cropped="(url) => (form.photoOldDataUrl = url)"
-              @signature="(sig) => (photo2Sig = sig)"
-            />
           </div>
         </template>
       </main>
@@ -538,11 +543,11 @@
     <!-- Optional Photo 2 Warning Confirmation Modal -->
     <ConfirmModal
       :open="showPhoto2Modal"
-      title="未上传照片2，确认直接提交？"
-      description="照片2（当年老照片）可以不填，但如果不上传的话，现场的「新旧照片连连看」「怀旧照片对比」等部分互动游戏可能无法参与。确定跳过照片2直接提交报名吗？"
-      confirm-label="仍要提交"
+      title="暂时没有老照片？"
+      description="可以先跳过，继续报名。以后随时可以在「修改资料」里补上；没有老照片的话，现场的新旧照片连连看、怀旧照片对比等部分游戏可能无法参与。"
+      confirm-label="先跳过，继续填写"
       @cancel="showPhoto2Modal = false"
-      @confirm="confirmSubmitWithoutPhoto2"
+      @confirm="skipPhoto2"
     />
 
     <ToastContainer />
@@ -550,7 +555,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { apiFetch, resolveSessionId } from "@shared/socket.js";
 import { showToast } from "@shared/toast.js";
 import ToastContainer from "@shared/components/ToastContainer.vue";
@@ -593,6 +598,8 @@ const pageMode = ref("register"); // register | edit
 
 // ---------- Register Flow State ----------
 const step = ref(1);
+const stepMain = ref(null);
+watch(step, () => stepMain.value?.scrollTo(0, 0), { flush: "post" });
 const submitting = ref(false);
 const submitted = ref(false);
 const validatingStep = ref(false);
@@ -606,6 +613,7 @@ let empNoCheckSeq = 0;
 const photo1Sig = ref("");
 const photo2Sig = ref("");
 const showPhoto2Modal = ref(false);
+const photo2Skipped = ref(false); // 确认过一次就不再重复提醒
 
 const photo1Ref = ref(null);
 const photo2Ref = ref(null);
@@ -643,9 +651,7 @@ const forgotForm = reactive({ username: "", question: "", answer: "", newPasswor
 const headerTitle = computed(() => {
   if (pageMode.value === "edit") return "修改已报名资料";
   if (submitted.value) return "活动报名";
-  if (step.value === 1) return "活动报名 · 账号信息";
-  if (step.value === 2) return "活动报名 · 真实信息";
-  return "活动报名 · 上传照片";
+  return ["1/3 · 上传照片", "2/3 · 账号信息", "3/3 · 真实信息"][step.value - 1];
 });
 
 // ---------- Register Validation Helpers ----------
@@ -811,7 +817,7 @@ async function checkEmpNoAvailability({ immediate = false } = {}) {
 }
 
 async function validateStep(s) {
-  if (s === 1) {
+  if (s === 2) {
     const cleanPhone = form.phone.trim();
     if (!CHINA_PHONE_RE.test(cleanPhone)) {
       phoneError.value = "请输入有效的 11 位中国大陆手机号（如 138xxxxxxxx）";
@@ -842,7 +848,7 @@ async function validateStep(s) {
       return false;
     }
   }
-  if (s === 2) {
+  if (s === 3) {
     if (!form.name.trim()) {
       showToast("请填写真实姓名", "warn");
       return false;
@@ -857,7 +863,7 @@ async function validateStep(s) {
       }
     }
   }
-  if (s === 3) {
+  if (s === 1) {
     if (photo1Ref.value?.hasUnconfirmedImage()) {
       showToast("请先点击「确认使用」完成照片1的构图调整", "warn");
       return false;
@@ -908,25 +914,24 @@ async function performSubmit() {
 
 async function onNextOrSubmit() {
   if (!(await validateStep(step.value))) return;
-  if (step.value < 3) {
-    step.value++;
-    return;
-  }
-  if (!form.photoOldDataUrl) {
+  if (step.value === 1 && !form.photoOldDataUrl && !photo2Skipped.value) {
     showPhoto2Modal.value = true;
     return;
   }
-  await performSubmit();
+  if (step.value < 3) step.value++;
+  else await performSubmit();
 }
 
-async function confirmSubmitWithoutPhoto2() {
+function skipPhoto2() {
   showPhoto2Modal.value = false;
-  await performSubmit();
+  photo2Skipped.value = true;
+  step.value = 2;
 }
 
 function resetForm() {
   submitted.value = false;
   step.value = 1;
+  photo2Skipped.value = false;
   phoneError.value = "";
   usernameStatus.state = "idle";
   usernameStatus.message = "";

@@ -98,7 +98,7 @@ if (!REGISTRATION_ONLY) {
     res.status(404).type("html").send(
       `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>仅开放报名</title></head>` +
         `<body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center">` +
-        `<div><h2>当前服务仅开放活动预报名</h2><p><a href="${BASE_PATH}/registration/" style="color:#fbbf24">前往活动报名页面 →</a></p></div></body></html>`
+        `<div><h2>当前服务仅开放活动报名</h2><p><a href="${BASE_PATH}/registration/" style="color:#fbbf24">前往活动报名页面 →</a></p></div></body></html>`
     );
   };
   for (const disabled of ["/host", "/screen", "/play"]) {

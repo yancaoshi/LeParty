@@ -1,7 +1,7 @@
 <template>
-  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <!-- Left Controls -->
-    <div class="xl:col-span-5 space-y-5">
+    <div class="lg:col-span-5 min-w-0 space-y-5">
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-white">大屏待机页与主题配置</h3>
@@ -109,13 +109,13 @@
               class="w-full accent-amber-400 cursor-pointer"
             />
             <div class="flex items-center justify-between text-[10px] text-slate-400">
-              <span>80% 紧凑</span>
+              <span>80%</span>
               <div class="flex gap-1.5">
-                <button type="button" @click="draft.font_scale = 1.0" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">标准 100%</button>
-                <button type="button" @click="draft.font_scale = 1.2" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300">LED 推荐 120%</button>
-                <button type="button" @click="draft.font_scale = 1.45" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300">远距超大 145%</button>
+                <button type="button" @click="draft.font_scale = 1.0" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-slate-300">标准 100%</button>
+                <button type="button" @click="draft.font_scale = 1.2" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-amber-300">LED 推荐 120%</button>
+                <button type="button" @click="draft.font_scale = 1.45" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-emerald-300">远距超大 145%</button>
               </div>
-              <span>160% 超大</span>
+              <span>160%</span>
             </div>
           </div>
 
@@ -133,13 +133,13 @@
               class="w-full accent-sky-400 cursor-pointer"
             />
             <div class="flex items-center justify-between text-[10px] text-slate-400">
-              <span>75% 小图</span>
+              <span>75%</span>
               <div class="flex gap-1.5">
-                <button type="button" @click="draft.media_scale = 1.0" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">标准 100%</button>
-                <button type="button" @click="draft.media_scale = 1.2" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300">LED 推荐 120%</button>
-                <button type="button" @click="draft.media_scale = 1.4" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300">醒目大图 140%</button>
+                <button type="button" @click="draft.media_scale = 1.0" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-slate-300">标准 100%</button>
+                <button type="button" @click="draft.media_scale = 1.2" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-sky-300">LED 推荐 120%</button>
+                <button type="button" @click="draft.media_scale = 1.4" class="px-2 py-0.5 rounded whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-emerald-300">醒目大图 140%</button>
               </div>
-              <span>150% 大图</span>
+              <span>150%</span>
             </div>
           </div>
         </div>
@@ -176,10 +176,35 @@
           </div>
         </div>
       </div>
+
+      <!-- 待机氛围画面 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">待机氛围画面</h3>
+          <button @click="saveAmbient" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">保存</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="text-slate-400 col-span-2">大屏默认画面
+            <select v-model="amb.mode" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white">
+              <option value="title">居中大标题</option>
+              <option value="fire">火焰拼字</option>
+              <option value="finale">星轨拼字</option>
+              <option value="bonfire">篝火星空</option>
+              <option value="balloons">气球升空</option>
+            </select>
+          </label>
+          <label class="text-slate-400">当年<input v-model.number="amb.startYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+          <label class="text-slate-400">今年<input v-model.number="amb.endYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+          <label class="text-slate-400 col-span-2">火焰拼字的文字<input v-model="amb.fireWords" placeholder="30 相聚" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+          <label class="text-slate-400 col-span-2">星轨拼字、篝火星空的文字<input v-model="amb.finaleWords" placeholder="期待 下次重逢" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
+        </div>
+        <div class="text-slate-500">用空格分组。火焰拼字、星轨拼字一次拼一组，轮流出现；篝火星空把所有字同时分行显示，总共 8 个字以内最清楚。每组最多 6 个字，最多 6 组。</div>
+      </div>
     </div>
 
     <!-- Right Live 16:9 Standby Preview -->
-    <div class="xl:col-span-7 space-y-3">
+    <!-- 预览固定在视口里，不随左侧设置滚动 -->
+    <div class="lg:col-span-7 min-w-0 self-start space-y-3 lg:sticky lg:top-[101px] lg:max-h-[calc(100vh-125px)] lg:overflow-y-auto">
       <div class="flex items-center justify-between text-xs">
         <span class="font-bold text-slate-200">大屏待机页实时预览（16:9）</span>
         <span class="text-emerald-400">所见即所得 · 点击「保存并推送大屏」同步现场</span>
@@ -191,29 +216,6 @@
         <div class="text-xs font-bold text-slate-300 mb-2">当前主题 CSS Variables Token</div>
         <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">{{ cssPreview }}</pre>
       </div>
-    </div>
-    <!-- 待机氛围画面 -->
-    <div class="xl:col-span-12 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">待机氛围画面</h3>
-        <button @click="saveAmbient" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">保存</button>
-      </div>
-      <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5">
-        <label class="text-slate-400">大屏默认画面
-          <select v-model="amb.mode" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white">
-            <option value="title">居中大标题</option>
-            <option value="fire">火焰拼字</option>
-            <option value="finale">星轨拼字</option>
-            <option value="bonfire">篝火星空</option>
-            <option value="balloons">气球升空</option>
-          </select>
-        </label>
-        <label class="text-slate-400">当年<input v-model.number="amb.startYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-        <label class="text-slate-400">今年<input v-model.number="amb.endYear" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-        <label class="text-slate-400 col-span-2 md:col-span-3">火焰拼字的文字<input v-model="amb.fireWords" placeholder="30 相聚" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-        <label class="text-slate-400 col-span-2 md:col-span-3">星轨拼字、篝火星空的文字<input v-model="amb.finaleWords" placeholder="期待 下次重逢" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white" /></label>
-      </div>
-      <div class="text-slate-500">用空格分组。火焰拼字、星轨拼字一次拼一组，轮流出现；篝火星空把所有字同时分行显示，总共 8 个字以内最清楚。每组最多 6 个字，最多 6 组。</div>
     </div>
   </div>
 </template>

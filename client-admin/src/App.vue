@@ -99,18 +99,48 @@
           </button>
         </div>
 
-        <div v-else class="bg-[#131B2B] border border-slate-800 rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[680px]">
+        <div v-else class="bg-[#131B2B] border border-slate-800 rounded-2xl overflow-clip flex flex-col md:flex-row min-h-[680px]">
           <!-- LEFT SIDEBAR -->
-          <aside class="md:col-span-3 lg:col-span-2 bg-[#0E1420] border-b md:border-b-0 md:border-r border-slate-800 p-3 space-y-1">
-            <div class="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">管理后台分区</div>
-            <button v-for="nav in NAVS" :key="nav.key" @click="activeTab = nav.key" class="w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-between" :class="activeTab === nav.key ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'">
-              <span>{{ nav.label }}</span>
-              <span v-if="nav.badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-300">{{ nav.badge }}</span>
-            </button>
+          <aside
+            class="shrink-0 bg-[#0E1420] border-b md:border-b-0 md:border-r border-slate-800 transition-[width] duration-200"
+            :class="navCollapsed ? 'md:w-16' : 'md:w-52'"
+          >
+            <nav class="p-3 space-y-1 md:sticky md:top-14" aria-label="管理后台分区">
+              <div class="flex items-center justify-between h-9">
+                <span class="px-3 text-[11px] font-bold tracking-wider text-slate-500 whitespace-nowrap" :class="{ 'md:hidden': navCollapsed }">管理后台分区</span>
+                <button
+                  type="button"
+                  @click="toggleNav"
+                  :aria-expanded="!navCollapsed"
+                  :aria-label="navCollapsed ? '展开菜单' : '收起菜单'"
+                  :title="navCollapsed ? '展开菜单' : '收起菜单'"
+                  class="hidden md:flex w-10 h-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                >
+                  <component :is="navCollapsed ? PanelLeftOpen : PanelLeftClose" class="w-[18px] h-[18px]" />
+                </button>
+              </div>
+              <button
+                v-for="nav in NAVS"
+                :key="nav.key"
+                type="button"
+                @click="activeTab = nav.key"
+                :aria-current="activeTab === nav.key ? 'page' : undefined"
+                :aria-label="nav.badge ? `${nav.label}，${nav.badge}` : nav.label"
+                :title="navCollapsed ? (nav.badge ? `${nav.label}（${nav.badge}）` : nav.label) : undefined"
+                class="relative w-full h-10 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2.5"
+                :class="[activeTab === nav.key ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800', { 'md:px-0 md:justify-center': navCollapsed }]"
+              >
+                <component :is="nav.icon" class="w-[18px] h-[18px] shrink-0" />
+                <span class="flex-1 text-left whitespace-nowrap" :class="{ 'md:hidden': navCollapsed }">{{ nav.label }}</span>
+                <span v-if="nav.badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-amber-500/25 text-amber-300" :class="{ 'md:hidden': navCollapsed }">{{ nav.badge }}</span>
+                <!-- 收起后，有待审报名时用小圆点提示 -->
+                <span v-if="navCollapsed && nav.alert" class="hidden md:block absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400"></span>
+              </button>
+            </nav>
           </aside>
 
           <!-- RIGHT WORKSPACE -->
-          <div class="md:col-span-9 lg:col-span-10 p-5 overflow-y-auto">
+          <div class="flex-1 min-w-0 p-5">
             <!-- TAB: BRANDING (REGISTRATION-ONLY MODE) -->
             <div v-if="activeTab === 'branding'" class="space-y-4">
               <EventLogoPanel
@@ -414,6 +444,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
+import { BadgeCheck, ClipboardCheck, Gift, LayoutDashboard, ListChecks, MessageSquareText, Palette, PanelLeftClose, PanelLeftOpen, Shapes, UserCog, Users } from "lucide-vue-next";
 import { apiFetch } from "@shared/socket.js";
 import { showToast } from "@shared/toast.js";
 import AvatarBadge from "@shared/components/AvatarBadge.vue";
@@ -466,24 +497,32 @@ const groupForm = reactive({ name: "", color: "#E11D48", aggregate_method: "sum"
 const dmForm = reactive({ kind: "text", label: "", sound_url: "", visual_effect: "" });
 
 const pendingCount = computed(() => registrants.value.filter((r) => r.admin_approval_status === "pending").length);
+// 主菜单收起后只显示图标，记在本机
+const NAV_KEY = "partylive:admin:navCollapsed";
+const navCollapsed = ref(localStorage.getItem(NAV_KEY) === "1");
+function toggleNav() {
+  navCollapsed.value = !navCollapsed.value;
+  localStorage.setItem(NAV_KEY, navCollapsed.value ? "1" : "0");
+}
+
 const NAVS = computed(() => {
   if (registrationOnly.value) {
     return [
-      { key: "audit", label: "注册审核与导出", badge: pendingCount.value ? `${pendingCount.value}待审` : `${registrants.value.length}人` },
-      { key: "branding", label: "活动标志设置" },
-      { key: "staff", label: "管理员账号" },
+      { key: "audit", icon: ClipboardCheck, alert: pendingCount.value > 0, label: "注册审核与导出", badge: pendingCount.value ? `${pendingCount.value}待审` : `${registrants.value.length}人` },
+      { key: "branding", icon: BadgeCheck, label: "活动标志设置" },
+      { key: "staff", icon: UserCog, label: "管理员账号" },
     ];
   }
   return [
-    { key: "overview", label: "活动与测试数据" },
-    { key: "participants", label: "参会人与名单导入", badge: fullState.value?.participants?.length ? `${fullState.value.participants.length}人` : "" },
-    { key: "staff", label: "管理员与主持人" },
-    { key: "theme", label: "大屏主题配置" },
-    { key: "stages", label: "题库与节目编排" },
-    { key: "lottery", label: "抽奖形式与奖品" },
-    { key: "groups", label: "分组设置" },
-    { key: "danmaku", label: "弹幕预设与彩蛋" },
-    { key: "audit", label: "注册审核与导入", badge: pendingCount.value ? `${pendingCount.value}待审` : "" },
+    { key: "overview", icon: LayoutDashboard, label: "活动与测试数据" },
+    { key: "participants", icon: Users, label: "参会人与名单导入", badge: fullState.value?.participants?.length ? `${fullState.value.participants.length}人` : "" },
+    { key: "staff", icon: UserCog, label: "管理员与主持人" },
+    { key: "theme", icon: Palette, label: "大屏主题配置" },
+    { key: "stages", icon: ListChecks, label: "题库与节目编排" },
+    { key: "lottery", icon: Gift, label: "抽奖形式与奖品" },
+    { key: "groups", icon: Shapes, label: "分组设置" },
+    { key: "danmaku", icon: MessageSquareText, label: "弹幕预设与彩蛋" },
+    { key: "audit", icon: ClipboardCheck, alert: pendingCount.value > 0, label: "注册审核与导入", badge: pendingCount.value ? `${pendingCount.value}待审` : "" },
   ];
 });
 
