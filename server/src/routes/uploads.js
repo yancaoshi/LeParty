@@ -5,18 +5,21 @@ import path from "node:path";
 import multer from "multer";
 import { uploadsDir } from "../db.js";
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadsDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || "").toLowerCase() || ".jpg";
-    const safeExt = /^[.a-z0-9]{1,8}$/.test(ext) ? ext : ".jpg";
-    cb(null, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${safeExt}`);
-  },
-});
+// 上传的文件会由本站直接对外提供，只收图片和音频，避免被放上网页或脚本
+const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp3", ".m4a", ".aac", ".wav", ".ogg"]);
+const MAX_MB = 20;
+const extOf = (file) => path.extname(file.originalname || "").toLowerCase();
 
 const upload = multer({
-  storage,
-  limits: { fileSize: 15 * 1024 * 1024 },
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadsDir),
+    filename: (_req, file, cb) => cb(null, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${extOf(file)}`),
+  }),
+  limits: { fileSize: MAX_MB * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_EXT.has(extOf(file))) return cb(null, true);
+    cb(Object.assign(new Error("unsupported"), { code: "UNSUPPORTED_TYPE" }));
+  },
 });
 
 export function getImageDimensions(buf) {
@@ -126,7 +129,18 @@ export function readUploadAsDataUrl(urlPath) {
 
 export const uploadsRouter = Router();
 
-uploadsRouter.post("/", upload.single("file"), (req, res) => {
+function receiveFile(req, res, next) {
+  upload.single("file")(req, res, (err) => {
+    if (!err) return next();
+    const message =
+      err.code === "LIMIT_FILE_SIZE" ? `文件不能超过 ${MAX_MB} MB`
+      : err.code === "UNSUPPORTED_TYPE" ? "只支持图片（JPG、PNG、WebP、GIF）和音频（MP3、M4A、AAC、WAV、OGG）"
+      : "上传失败，请重试";
+    res.status(400).json({ error: "upload_rejected", message });
+  });
+}
+
+uploadsRouter.post("/", receiveFile, (req, res) => {
   if (req.file) {
     return res.json({ url: `/uploads/${req.file.filename}` });
   }

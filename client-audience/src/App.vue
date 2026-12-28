@@ -303,7 +303,7 @@
             >
               👑 多数派获胜题：无标准答案，结算时选人数最多（并列第一均算赢）的选项全员 +{{ currentStage.points || 10 }} 分！
             </div>
-            <img v-if="currentStage.photo_url" :src="withBase(currentStage.photo_url)" class="w-40 h-40 mx-auto rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg" />
+            <QuestionMedia :stage="currentStage" />
             <div class="text-base font-extrabold text-white leading-snug">{{ currentStage.question_text || currentStage.title }}</div>
             <div class="grid grid-cols-1 gap-2.5">
               <button
@@ -355,7 +355,7 @@
             <div class="px-3.5 py-2.5 rounded-2xl bg-pink-500/15 border border-pink-400/40 text-xs sm:text-sm font-bold text-pink-200 leading-relaxed">
               💞 心有灵犀：选出 1 位现场伙伴，若对方也选了你，双方各得 +{{ currentStage.points || 20 }} 分！（单向选择绝对保密）
             </div>
-            <img v-if="currentStage.photo_url" :src="withBase(currentStage.photo_url)" class="w-40 h-40 mx-auto rounded-2xl object-cover border-2 border-pink-400/60 shadow-lg" />
+            <QuestionMedia :stage="currentStage" />
             <div class="text-base font-extrabold text-white leading-snug">{{ currentStage.question_text || currentStage.title }}</div>
 
             <!-- Settled State -->
@@ -458,7 +458,7 @@
 
           <!-- QUESTION: FILL IN BLANK -->
           <div v-else-if="currentStage.type === 'question' && currentStage.question_type === 'fill_in_blank'" class="space-y-4">
-            <img v-if="currentStage.photo_url" :src="withBase(currentStage.photo_url)" class="w-40 h-40 mx-auto rounded-2xl object-cover border-2 border-amber-400/60" />
+            <QuestionMedia :stage="currentStage" />
             <div class="text-base font-extrabold text-white leading-snug">{{ currentStage.question_text || currentStage.title }}</div>
             <input
               v-model="fillInput"
@@ -746,6 +746,7 @@ import EventLogo from "@shared/components/EventLogo.vue";
 import AttributionFooter from "@shared/components/AttributionFooter.vue";
 import ProfileEditor from "@shared/components/ProfileEditor.vue";
 import ClassicMatchGame from "./components/ClassicMatchGame.vue";
+import QuestionMedia from "./components/QuestionMedia.vue";
 
 const AVATARS = ["👩🏻‍💻", "🧑🏻‍🚀", "👩🏻‍🎨", "🧑🏻‍🍳", "👨🏻‍🎤", "👩🏻‍🔬", "🧑🏻‍🏫", "👨🏻‍💼", "🦊", "🐼", "🦁", "🐰"];
 

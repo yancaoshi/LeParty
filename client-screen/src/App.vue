@@ -191,7 +191,7 @@
       <!-- 5. QUIZ OPEN / READY / CLOSED (3-BAND LAYOUT per SCREEN-LAYOUT.md §3) -->
       <div v-else-if="activeView === 'quiz-active'" class="flex-1 flex flex-col justify-between">
         <!-- Band 1: Question Stem + optional Photo-Guess image -->
-        <div class="flex-1 flex flex-col items-center justify-center gap-4 text-center px-4">
+        <div class="flex-1 flex flex-col items-center justify-center gap-4 text-center px-4 pb-6">
           <div v-if="currentStage?.round_no > 1" class="px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-lg font-black">
             第 {{ currentStage.round_no }} 局
           </div>
@@ -209,20 +209,38 @@
           >
             💞 心有灵犀 · 双向互选成功各得 +{{ currentStage.points || 20 }} 分（单向选择严格保密）
           </div>
-          <div class="flex items-center justify-center gap-8">
+          <div class="flex items-center justify-center gap-10 w-full">
+            <!-- 题目图片完整显示，不裁切 -->
             <img
               v-if="currentStage?.photo_url"
               :src="withBase(currentStage.photo_url)"
-              alt="猜人照片"
-              class="aspect-square rounded-3xl object-cover border-4 shadow-2xl shrink-0 transition-all duration-300"
-              style="border-color: var(--theme-accent); height: min(36vh, calc(14rem * var(--screen-media-scale)));"
+              alt="题目图片"
+              class="rounded-2xl object-contain border-4 shadow-2xl shrink-0"
+              style="border-color: var(--theme-accent); max-width: 48vw; height: auto; width: auto; max-height: min(50vh, calc(40vh * var(--screen-media-scale)));"
             />
-            <h2
-              class="font-black leading-snug max-w-6xl transition-all duration-300"
-              style="color: var(--theme-text); text-shadow: 0 4px 20px rgba(0,0,0,0.65); font-size: calc(clamp(2.4rem, 4.1vw, 4.25rem) * var(--screen-font-scale));"
-            >
-              {{ currentStage?.question_text || currentStage?.title }}
-            </h2>
+            <div class="flex flex-col items-center gap-6 min-w-0">
+              <h2
+                class="font-black leading-snug max-w-6xl transition-all duration-300"
+                :style="{
+                  color: 'var(--theme-text)',
+                  textShadow: '0 4px 20px rgba(0,0,0,0.65)',
+                  fontSize: `calc(clamp(2.4rem, ${currentStage?.photo_url ? '3.2vw' : '4.1vw'}, 4.25rem) * var(--screen-font-scale))`,
+                }"
+              >
+                {{ currentStage?.question_text || currentStage?.title }}
+              </h2>
+              <!-- 题目音频：播放由主持人控制 -->
+              <div
+                v-if="currentStage?.audio_url"
+                class="flex items-center gap-5 px-8 py-4 rounded-full border-2 backdrop-blur-md"
+                style="background: var(--theme-card); border-color: var(--theme-accent); color: var(--theme-accent);"
+              >
+                <div class="flex items-end gap-1.5 h-12" :class="{ 'audio-playing': questionAudio.state === 'playing' }" aria-hidden="true">
+                  <span v-for="n in 9" :key="n" class="audio-bar" :style="{ animationDelay: `${(n * 137) % 700}ms` }"></span>
+                </div>
+                <span class="font-black whitespace-nowrap" style="font-size: calc(clamp(1.5rem, 2vw, 2.1rem) * var(--screen-font-scale));">{{ AUDIO_LABEL[questionAudio.state] || "请听题" }}</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -734,6 +752,7 @@ import { applyThemeToRoot, backgroundFitClass, themeVeil, THEME_PRESETS } from "
 import { createSocket, emitAck, resolveSessionId, apiFetch } from "@shared/socket.js";
 import { withBase } from "@shared/basePath.js";
 import { playSound, setMuted } from "@shared/sound.js";
+import { useQuestionAudio } from "./questionAudio.js";
 import ParticleCanvas from "@shared/components/ParticleCanvas.vue";
 import AvatarBadge from "@shared/components/AvatarBadge.vue";
 import DanmakuLayer from "./components/DanmakuLayer.vue";
@@ -920,6 +939,14 @@ function hydrate(data) {
   syncCountdown();
 }
 
+// 题目音频：离开答题画面（含结算）时自动停止
+const { audio: questionAudio, control: controlQuestionAudio } = useQuestionAudio(
+  computed(() => (activeView.value === "quiz-active" && currentStage.value?.audio_url ? currentStage.value : null)),
+  muted,
+  (stageId, state) => socket?.emit("stage:media_status", { sessionId: sessionId.value, stageId, state })
+);
+const AUDIO_LABEL = { playing: "正在播放，请听题", blocked: "请点一下大屏画面以开启声音", error: "音频无法播放" };
+
 function toggleMute() {
   muted.value = !muted.value;
   setMuted(muted.value);
@@ -1041,6 +1068,7 @@ onMounted(async () => {
     syncCountdown();
   });
 
+  socket.on("stage:media", controlQuestionAudio);
   socket.on("question:progress", (p) => {
     stageProgress.value = { ...(stageProgress.value || {}), completedCount: p.answeredCount, completedParticipantIds: p.completedParticipantIds, recentCompleted: p.recentCompleted, totalParticipants: p.totalParticipants };
   });
@@ -1134,3 +1162,17 @@ onBeforeUnmount(() => {
   socket?.disconnect();
 });
 </script>
+
+<style scoped>
+.audio-bar {
+  width: 0.45rem;
+  height: 22%;
+  border-radius: 999px;
+  background: currentColor;
+}
+.audio-playing .audio-bar { animation: audioBar 0.9s ease-in-out infinite alternate; }
+@keyframes audioBar {
+  from { height: 18%; }
+  to { height: 100%; }
+}
+</style>

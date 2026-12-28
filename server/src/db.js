@@ -77,6 +77,7 @@ db.exec(schema);
 addColumnIfMissing("session", "photo1_required", "INTEGER NOT NULL DEFAULT 1");
 addColumnIfMissing("session", "photo2_required", "INTEGER NOT NULL DEFAULT 0");
 addColumnIfMissing("session", "ambient_json", "TEXT NOT NULL DEFAULT ''");
+addColumnIfMissing("stage", "audio_url", "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing("lottery_round", "next_seed", "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing("lottery_draw", "commit_hash", "TEXT NOT NULL DEFAULT ''");
 addColumnIfMissing("lottery_draw", "pool_json", "TEXT NOT NULL DEFAULT ''");

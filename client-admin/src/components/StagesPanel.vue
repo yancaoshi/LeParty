@@ -2,12 +2,12 @@
   <div class="space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h3 class="text-sm font-bold text-white">节目单与题库编排（支持拖拽排序 / Excel 批量粘贴）</h3>
+        <h3 class="text-sm font-bold text-white">节目单与题库编排（支持拖拽排序 / 批量导入题库）</h3>
         <p class="text-xs text-slate-400">活动前排好全部内容：内容展示、选择题/看照片猜人、填空题、主观评分题、连连看、抽奖环节</p>
       </div>
       <div class="flex gap-2">
         <button @click="showBatch = !showBatch" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 text-xs font-bold">
-          📋 批量粘贴建题
+          📋 批量导入题库
         </button>
         <button @click="showCreator = !showCreator" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
           {{ showCreator ? "收起表单" : "+ 添加阶段 / 题目" }}
@@ -15,21 +15,8 @@
       </div>
     </div>
 
-    <!-- Excel/TSV Batch Import -->
-    <div v-if="showBatch" class="bg-slate-900 border border-indigo-500/40 rounded-2xl p-4 space-y-3 text-xs">
-      <div class="font-bold text-indigo-300">从 Excel / 表格直接粘贴（每行一题，Tab 或 | 分隔）</div>
-      <div class="text-slate-400 font-mono text-[11px]">格式：题干 | 选项A | 选项B | 选项C | 选项D | 正确答案(A/B/C/D，留空或填“多数派”建多数派题) | 分值(默认10) | 时限秒(默认30)</div>
-      <textarea
-        v-model="batchTsv"
-        rows="4"
-        placeholder="我们班第一次春游去哪？	动物园	植物园	科技馆	游乐场	B	20	30"
-        class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono"
-      ></textarea>
-      <div class="flex justify-end gap-2">
-        <button @click="showBatch = false" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold">取消</button>
-        <button @click="runBatchImport" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">解析并批量创建</button>
-      </div>
-    </div>
+    <!-- 批量导入 -->
+    <QuestionImport v-if="showBatch" :session-id="sessionId" @close="showBatch = false" @imported="showBatch = false; $emit('refresh')" />
 
     <!-- New Stage Form -->
     <div v-if="showCreator" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3.5 text-xs">
@@ -96,13 +83,25 @@
           </div>
         </div>
 
-        <!-- Optional photo upload for "看照片猜人" -->
-        <div v-if="form.question_type !== 'subjective'" class="flex items-center gap-3">
-          <label class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300 font-semibold cursor-pointer">
-            📷 上传配图（看照片猜人可选）
-            <input type="file" accept="image/*" class="hidden" @change="uploadQuestionPhoto" />
-          </label>
-          <span v-if="form.photo_url" class="text-emerald-400">已上传配图 ✓</span>
+        <!-- 题目图片 / 音频 -->
+        <div v-if="form.question_type !== 'subjective'" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div v-for="m in MEDIA" :key="m.key" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-200">{{ m.label }}（选填）</div>
+                <div class="text-slate-500">{{ m.hint }}</div>
+              </div>
+              <label class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300 font-semibold cursor-pointer whitespace-nowrap">
+                {{ form[m.key] ? "更换" : "上传" }}
+                <input type="file" :accept="m.accept" class="hidden" @change="uploadMedia($event, m)" />
+              </label>
+            </div>
+            <div v-if="form[m.key]" class="flex items-center gap-3">
+              <img v-if="m.key === 'photo_url'" :src="withBase(form.photo_url)" alt="题目图片预览" class="h-20 max-w-full rounded-lg object-contain" />
+              <audio v-else :src="withBase(form.audio_url)" controls class="h-9 flex-1 min-w-0"></audio>
+              <button type="button" @click="form[m.key] = ''" class="px-2 py-1 rounded bg-rose-500/15 text-rose-300 font-bold whitespace-nowrap">移除</button>
+            </div>
+          </div>
         </div>
 
         <!-- Choice / Majority Choice Options -->
@@ -267,6 +266,8 @@
           <span class="px-2 py-0.5 rounded font-bold shrink-0" :class="badgeClass(st)">{{ stageLabel(st) }}</span>
           <span v-if="st.hide_options_until_open" class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold shrink-0">先隐选项</span>
           <span v-if="st.repeatable" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold shrink-0">可重复</span>
+          <span v-if="st.photo_url" class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold shrink-0">图片</span>
+          <span v-if="st.audio_url" class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold shrink-0">音频</span>
           <span class="font-bold text-white truncate">{{ st.title }}</span>
           <template v-if="st.type === 'game' && st.game_subtype === 'match_classic'">
             <label class="shrink-0 text-slate-400">每对
@@ -296,6 +297,8 @@ import { MATCH_POINTS_PER_PAIR, MATCH_PRESETS, MATCH_SCORE_CAP, matchPoints, mat
 import { reactive, ref, watch } from "vue";
 import { apiFetch } from "@shared/socket.js";
 import { showToast } from "@shared/toast.js";
+import { withBase } from "@shared/basePath.js";
+import QuestionImport from "./QuestionImport.vue";
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -309,7 +312,6 @@ const localStages = ref([]);
 const dragIdx = ref(null);
 const showCreator = ref(false);
 const showBatch = ref(false);
-const batchTsv = ref("");
 
 const form = reactive({
   type: "question",
@@ -318,6 +320,7 @@ const form = reactive({
   content_url: "/shared/demo-h5-game.html",
   question_type: "choice",
   photo_url: "",
+  audio_url: "",
   options: [
     { id: "A", label: "" },
     { id: "B", label: "" },
@@ -379,15 +382,19 @@ function toggleTargetParticipant(pid) {
   else form.target_participant_ids.splice(idx, 1);
 }
 
-async function uploadQuestionPhoto(e) {
+const MEDIA = [
+  { key: "photo_url", label: "题目图片", hint: "大屏完整显示，手机可点开放大", accept: "image/jpeg,image/png,image/webp,image/gif" },
+  { key: "audio_url", label: "题目音频", hint: "只从大屏播放，由主持人控制", accept: ".mp3,.m4a,.aac,.wav,.ogg" },
+];
+async function uploadMedia(e, m) {
   const file = e.target.files?.[0];
+  e.target.value = "";
   if (!file) return;
   const fd = new FormData();
   fd.append("file", file);
   try {
-    const res = await apiFetch("/api/uploads", { method: "POST", body: fd });
-    form.photo_url = res.url;
-    showToast("配图已上传", "success");
+    form[m.key] = (await apiFetch("/api/uploads", { method: "POST", body: fd })).url;
+    showToast(`${m.label}已上传`, "success");
   } catch (err) {
     showToast(err.message, "error");
   }
@@ -414,6 +421,7 @@ async function createStage() {
     question_type: form.question_type,
     question_text: form.title.trim(),
     photo_url: form.photo_url,
+    audio_url: form.audio_url,
     options: validOptions,
     correct_answer: form.question_type === "majority_choice" || form.question_type === "mutual_pick"
       ? ""
@@ -443,25 +451,10 @@ async function createStage() {
     await apiFetch(`/api/sessions/${props.sessionId}/stages`, { method: "POST", body: JSON.stringify(payload) });
     form.title = "";
     form.photo_url = "";
+    form.audio_url = "";
     form.options.forEach((o) => (o.label = ""));
     showCreator.value = false;
     showToast("阶段已添加", "success");
-    emit("refresh");
-  } catch (err) {
-    showToast(err.message, "error");
-  }
-}
-
-async function runBatchImport() {
-  if (!batchTsv.value.trim()) return showToast("请粘贴题目内容", "warn");
-  try {
-    const res = await apiFetch(`/api/sessions/${props.sessionId}/stages/batch`, {
-      method: "POST",
-      body: JSON.stringify({ tsvText: batchTsv.value }),
-    });
-    batchTsv.value = "";
-    showBatch.value = false;
-    showToast(`批量导入成功：共创建 ${res.createdCount} 道题目`, "success");
     emit("refresh");
   } catch (err) {
     showToast(err.message, "error");

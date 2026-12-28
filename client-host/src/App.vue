@@ -169,6 +169,21 @@
           <div class="text-[11px] text-slate-500">每消除一对 {{ currentStage.points }} 分，最高 {{ currentStage.score_cap }} 分（分值由管理员设置）</div>
         </div>
 
+        <!-- 题目音频：从大屏（现场音响）播放 -->
+        <div v-if="currentStage?.audio_url && ['ready', 'open', 'closed'].includes(currentStage.status)" class="bg-slate-900/90 border border-amber-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-200">题目音频</span>
+            <span :class="['blocked', 'error', 'offline'].includes(audioState) ? 'text-rose-300 font-bold' : 'text-slate-400'">{{ AUDIO_STATUS[audioState] || "" }}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" @click="controlAudio(audioState === 'playing' ? 'pause' : 'play')" class="min-h-12 rounded-xl bg-amber-500 text-slate-950 text-sm font-black active:scale-[0.98]">
+              {{ audioState === "playing" ? "暂停" : audioState === "paused" ? "继续播放" : "播放音频" }}
+            </button>
+            <button type="button" @click="controlAudio('restart')" class="min-h-12 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold active:scale-[0.98]">从头播放</button>
+          </div>
+          <div v-if="currentStage.status === 'ready'" class="text-xs text-slate-400">可以先放音频，放完再点「开始」计时。</div>
+        </div>
+
         <!-- Live Completion Dot Grid (per UI-REQUIREMENTS.md §3 & partyliveui.html) -->
         <div v-if="currentStage && currentStage.type !== 'content' && currentStage.type !== 'lottery'" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5">
           <div class="flex items-center justify-between mb-2.5">
@@ -676,6 +691,25 @@ function confirmSpotlight() {
   });
 }
 
+// 题目音频：指令发给大屏，状态由大屏回报
+const audioState = ref("");
+const AUDIO_STATUS = {
+  loading: "大屏加载中…", ready: "已就绪", playing: "正在播放", paused: "已暂停", ended: "播放完毕",
+  blocked: "大屏还不能出声，请在大屏电脑上点一下画面，再播放", error: "音频打不开，请检查文件", offline: "大屏没有响应，请确认大屏已打开",
+};
+let audioTimer = null;
+function controlAudio(action) {
+  if (!currentStage.value?.audio_url) return;
+  clearTimeout(audioTimer);
+  audioTimer = setTimeout(() => (audioState.value = "offline"), 3000);
+  socket.emit("stage:media", { sessionId: sessionId.value, stageId: currentStage.value.id, action });
+}
+watch(() => currentStage.value?.id, () => {
+  audioState.value = "";
+  clearTimeout(audioTimer);
+  if (currentStage.value?.audio_url) setTimeout(() => controlAudio("status"), 600);
+});
+
 const ambientMode = ref("title");
 watch(sessionId, async (id) => {
   if (!id) return;
@@ -792,6 +826,11 @@ async function connectHostSocket() {
     if (resp?.ok) hydrate(resp);
   });
 
+  socket.on("stage:media_status", ({ stageId, state }) => {
+    if (stageId !== currentStage.value?.id || !state) return;
+    clearTimeout(audioTimer);
+    audioState.value = state;
+  });
   socket.on("session:state", (d) => hydrate(d));
   socket.on("participant:joined", ({ participants: list }) => { if (list) participants.value = list; });
   socket.on("stage:change", ({ stage, stageProgress: prog }) => {

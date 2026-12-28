@@ -393,6 +393,16 @@ export function registerRealtimeHandlers(io, socket) {
     }
   });
 
+  // 题目音频只在大屏播放：主持人发指令，大屏回报状态
+  const relayMedia = (event, pick) => (payload = {}, ack) => {
+    if (socket.data.role === "audience") return ack?.({ ok: false, error: "forbidden" });
+    if (!payload.sessionId || !payload.stageId) return ack?.({ ok: false, error: "invalid_payload" });
+    io.to(roomOf(payload.sessionId)).except(`${roomOf(payload.sessionId)}:audience`).emit(event, { stageId: payload.stageId, ...pick(payload) });
+    ack?.({ ok: true });
+  };
+  socket.on("stage:media", relayMedia("stage:media", (p) => ({ action: ["play", "pause", "restart", "status"].includes(p.action) ? p.action : "status" })));
+  socket.on("stage:media_status", relayMedia("stage:media_status", (p) => ({ state: String(p.state || "") })));
+
   // Host override big screen view (standby / leaderboard / qrcode / auto '')
   socket.on("screen:view", async ({ sessionId, view = "" } = {}, ack) => {
     try {

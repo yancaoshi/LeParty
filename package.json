@@ -28,6 +28,7 @@
     "test:mutual": "node --test server/tests/mutual-pick.test.mjs",
     "test:logo": "node --test server/tests/event-logo.test.mjs",
     "test:rules": "node --test server/tests/ledger-replay-lottery.test.mjs",
+    "test:media": "node --test server/tests/question-media.test.mjs",
     "test:staff": "node --test server/tests/staff-bootstrap.test.mjs",
     "test:smoke": "node --env-file-if-exists=.env server/scripts/smoke-test-full.mjs",
     "test:smoke:quiz": "node server/scripts/smoke-test-quiz.mjs",

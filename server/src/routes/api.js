@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { parseQuestionBank } from "../services/questionBank.js";
 import { getAmbientConfig, getAmbientPeople, saveAmbientConfig } from "../services/ambient.js";
 import { pendingDraws } from "../lotteryPending.js";
 import { MATCH_POINTS_PER_PAIR, MATCH_SCORE_CAP, matchPoints } from "../../../client-shared/matchGame.js";
@@ -837,14 +838,14 @@ export function createApiRouter(io, { basePath = "" } = {}) {
         INSERT INTO stage (
           id, session_id, order_index, type, title,
           content_mode, content_url, content_config_json,
-          question_type, question_text, photo_url, options_json, correct_answer, time_limit_sec, points,
+          question_type, question_text, photo_url, audio_url, options_json, correct_answer, time_limit_sec, points,
           scoring_mode, target_participant_ids_json, target_display_name, vote_min, vote_max, aggregate_method, score_multiplier,
           game_subtype, group_count, ranking_rule, rank_rewards_json, pairing_mode, pairing_config_json,
           lottery_round_id, hide_options_until_open, repeatable, score_cap
         ) VALUES (
           @id, @session_id, @order_index, @type, @title,
           @content_mode, @content_url, @content_config_json,
-          @question_type, @question_text, @photo_url, @options_json, @correct_answer, @time_limit_sec, @points,
+          @question_type, @question_text, @photo_url, @audio_url, @options_json, @correct_answer, @time_limit_sec, @points,
           @scoring_mode, @target_participant_ids_json, @target_display_name, @vote_min, @vote_max, @aggregate_method, @score_multiplier,
           @game_subtype, @group_count, @ranking_rule, @rank_rewards_json, @pairing_mode, @pairing_config_json,
           @lottery_round_id, @hide_options_until_open, @repeatable, @score_cap
@@ -861,6 +862,7 @@ export function createApiRouter(io, { basePath = "" } = {}) {
         question_type: questionType,
         question_text: b.question_text || title,
         photo_url: b.photo_url || "",
+        audio_url: b.audio_url || "",
         options_json: JSON.stringify(options),
         correct_answer: correctAnswer,
         time_limit_sec: Number(b.time_limit_sec) || 30,
@@ -906,6 +908,7 @@ export function createApiRouter(io, { basePath = "" } = {}) {
           question_type = @question_type,
           question_text = @question_text,
           photo_url = @photo_url,
+          audio_url = @audio_url,
           options_json = @options_json,
           correct_answer = @correct_answer,
           time_limit_sec = @time_limit_sec,
@@ -937,6 +940,7 @@ export function createApiRouter(io, { basePath = "" } = {}) {
         question_type: b.question_type ?? existing.question_type,
         question_text: b.question_text ?? existing.question_text,
         photo_url: b.photo_url ?? existing.photo_url,
+        audio_url: b.audio_url ?? existing.audio_url,
         options_json: b.options !== undefined ? JSON.stringify(b.options) : existing.options_json,
         correct_answer: b.correct_answer !== undefined
           ? (Array.isArray(b.correct_answer) ? JSON.stringify(b.correct_answer) : String(b.correct_answer))
@@ -987,49 +991,36 @@ export function createApiRouter(io, { basePath = "" } = {}) {
     res.json({ ok: true });
   });
 
-  // Batch import questions from Excel/TSV pasted text
-  // Format per line (tab or | separated):
-  // 题干 \t 选项A \t 选项B \t 选项C \t 选项D \t 正确答案(A/B/C/D或文本) \t 分值(默认10) \t 时限秒(默认30)
+  // Batch import questions from Excel/TSV pasted text (columns: see services/questionBank.js).
+  // dryRun: only check. media: { 文件名: /uploads/... } for files already uploaded.
+  // Nothing is created while any question still has an error.
   router.post("/sessions/:sessionId/stages/batch", async (req, res) => {
-    const raw = String(req.body?.tsvText || "").trim();
-    if (!raw) return res.status(400).json({ error: "empty_tsv" });
-    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const { tsvText, dryRun = false, files = [], media = {} } = req.body || {};
+    if (!String(tsvText || "").trim()) return res.status(400).json({ error: "empty_tsv", message: "请粘贴题目内容" });
+    if (!db.prepare("SELECT id FROM session WHERE id = ?").get(req.params.sessionId)) return res.status(404).json({ error: "session_not_found" });
+    const names = dryRun ? (Array.isArray(files) ? files.map(String) : []) : Object.keys(media || {});
+    const { questions, unusedFiles } = parseQuestionBank(tsvText, names);
+    if (dryRun) return res.json({ ok: true, questions, unusedFiles });
+
+    if (!questions.length) return res.status(400).json({ error: "no_questions", message: "没有识别到题目" });
+    const bad = questions.find((q) => q.errors.length);
+    if (bad) return res.status(400).json({ error: "invalid_questions", message: `第 ${bad.line} 行：${bad.errors[0]}`, questions });
+    if (Object.values(media).some((url) => !/^\/uploads\/[\w.-]+$/.test(String(url)))) return res.status(400).json({ error: "invalid_media", message: "素材地址无效" });
+
     const created = [];
-
     await writeQueue.enqueue(() => {
-      let maxIdx = db.prepare("SELECT COALESCE(MAX(order_index), 0) AS m FROM stage WHERE session_id = ?").get(req.params.sessionId).m;
+      let idx = db.prepare("SELECT COALESCE(MAX(order_index), 0) AS m FROM stage WHERE session_id = ?").get(req.params.sessionId).m;
       const ins = db.prepare(`
-        INSERT INTO stage (id, session_id, order_index, type, title, question_type, question_text, options_json, correct_answer, points, time_limit_sec)
-        VALUES (?, ?, ?, 'question', ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO stage (id, session_id, order_index, type, title, question_type, question_text, photo_url, audio_url, options_json, correct_answer, points, time_limit_sec)
+        VALUES (?, ?, ?, 'question', ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      for (const line of lines) {
-        const cols = line.includes("\t") ? line.split("\t").map((s) => s.trim()) : line.split("|").map((s) => s.trim());
-        if (cols.length < 2) continue;
-        const [qText, optA, optB, optC, optD, ansRaw, ptsRaw, secRaw] = cols;
-        if (!qText || qText === "题干") continue;
-        const opts = [
-          optA ? { id: "A", label: optA } : null,
-          optB ? { id: "B", label: optB } : null,
-          optC ? { id: "C", label: optC } : null,
-          optD ? { id: "D", label: optD } : null,
-        ].filter(Boolean);
-
-        const isChoice = opts.length >= 2;
-        const id = crypto.randomUUID();
-        maxIdx++;
-        const points = Number(ptsRaw) > 0 ? Number(ptsRaw) : 10;
-        const sec = Number(secRaw) > 0 ? Number(secRaw) : 30;
-        const isMajority = isChoice && (!ansRaw || /^(majority|majority_choice|多数派|无|-)$/i.test(ansRaw));
-        const qType = isMajority ? "majority_choice" : isChoice ? "choice" : "fill_in_blank";
-        const correct = isMajority
-          ? ""
-          : isChoice
-            ? (["A", "B", "C", "D"].includes((ansRaw || "").toUpperCase()) ? ansRaw.toUpperCase() : "A")
-            : JSON.stringify(String(ansRaw || optA || "").split(/[,，/]/).map((s) => s.trim()).filter(Boolean));
-
-        ins.run(id, req.params.sessionId, maxIdx, qText, qType, qText, JSON.stringify(opts), correct, points, sec);
-        created.push(id);
-      }
+      db.transaction(() => {
+        for (const q of questions) {
+          const id = crypto.randomUUID();
+          ins.run(id, req.params.sessionId, ++idx, q.title, q.type, q.title, media[q.image] || "", media[q.audio] || "", JSON.stringify(q.options), q.correct, q.points, q.seconds);
+          created.push(id);
+        }
+      })();
     });
 
     broadcastState(req.params.sessionId);
