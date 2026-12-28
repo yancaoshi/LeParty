@@ -61,6 +61,8 @@
 - 底板等力抛两次后消失；中段集合闸门同样处理。赛道定义在 `lottery3d/course.js`，固定件之间及与侧墙的空隙大于一颗弹珠。
 - 前 N 名过终点线中奖，首名约 35～40 秒到达。镜头正面跟随领先者，右侧实时排名。
 
+- **循环演示：** 打开 `/screen/?demo=race`，用当前活动的名单一局接一局自动跑，名次由本机随机决定，不读写抽奖轮次，适合暖场或试机。
+
 ### 4.5 外壳素材
 
 `client-shared/assets/lottery/`：`wheel-rim.jpg`（转盘外圈）、`wheel-hub.jpg`（中心盖）、`machine.jpg`（摇奖机），由 Gemini 生成，黑底。更换图片时需同步修改按图实测的圆心与半径（`LotteryStage.vue` 的 `WHEEL`、`lottery3d/machine.js` 的 `IMG`）。

@@ -18,7 +18,7 @@
     </div>
 
     <!-- Main 3-Column Stage: Left Winners | 70% Center Animation | Right Winners -->
-    <div class="flex-1 grid grid-cols-12 gap-4 items-center min-h-0">
+    <div class="flex-1 grid grid-cols-12 grid-rows-[minmax(0,1fr)] gap-4 items-center min-h-0">
       <!-- Left Winner Sidebar -->
       <div :class="sideSpan" class="h-full flex flex-col justify-center space-y-3 overflow-y-auto px-1">
         <div class="text-sm font-bold uppercase tracking-widest opacity-80 text-center" style="color: var(--theme-muted);">
@@ -44,7 +44,7 @@
       <!-- Center 70%+ Lottery Stage (Direct click triggers draw!) -->
       <div
         :class="round?.spin_style === 'marble_race' ? 'col-span-8' : 'col-span-6'"
-        class="h-full flex flex-col items-center justify-center cursor-pointer group select-none"
+        class="h-full min-h-0 flex flex-col items-center justify-center cursor-pointer group select-none"
         @click="onStageClick"
         title="点击大屏也可直接发起抽取"
       >

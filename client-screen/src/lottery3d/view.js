@@ -7,6 +7,7 @@ import { withBase } from "@shared/basePath.js";
 import * as Race from "./raceSim.js";
 import * as Drum from "./drumSim.js";
 import { TRACK } from "./course.js";
+import { createTrackArt } from "./trackArt.js";
 import { FOV, buildMachine, viewFor } from "./machine.js";
 
 let ready = null;
@@ -125,11 +126,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   const mats = {
     gold: metal("#f5c451"),
     steel: metal("#94a3b8", 0.35),
-    blue: new THREE.MeshStandardMaterial({ color: "#38d9f5", roughness: 0.3, metalness: 0.4 }),
     red: new THREE.MeshStandardMaterial({ color: "#ef4444", roughness: 0.35 }),
-    orange: new THREE.MeshStandardMaterial({ color: "#f97316", roughness: 0.35 }),
-    peg: metal("#e2e8f0", 0.25),
-    back: new THREE.MeshStandardMaterial({ color: "#14101c", roughness: 0.95, transparent: true, opacity: 0.88 }),
   };
 
   let group = new THREE.Group();
@@ -154,6 +151,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   let won = []; // 已中奖的人（按名次，不重复）
   let settleUntil = 0; // 摇奖机静止时，新球落下期间仍需计算
   let geometry = null;
+  let art = null; // 弹珠赛道的外观，搭一次反复用
 
   function add(geometry, material, parent = group) {
     const mesh = new THREE.Mesh(geometry, material);
@@ -211,27 +209,10 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   function buildRace() {
     sim = newRace();
     sim.scanned = 0;
-    for (const s of sim.statics) {
-      if (s.kind === "glass") continue; // 前后挡板透明，不画
-      const mesh = s.kind === "peg" || s.kind === "bumper"
-        ? add(new THREE.CylinderGeometry(s.size.r, s.size.r, s.size.h * 2, 24), s.kind === "bumper" ? mats.red : mats.peg)
-        : add(new THREE.BoxGeometry(s.size.hx * 2, s.size.hy * 2, s.size.hz * 2), s.kind === "side" ? mats.steel : mats.gold);
-      mesh.position.set(s.pos.x, s.pos.y, s.pos.z);
-      mesh.quaternion.set(s.rot.x, s.rot.y, s.rot.z, s.rot.w);
-    }
-    const height = TRACK.height * Race.S + 30;
-    const back = add(new THREE.PlaneGeometry(12.4, height), mats.back);
-    back.position.set(0, -height / 2 + 24, -Race.DEPTH / 2 - 0.05);
-    back.castShadow = false;
-    const finish = add(new THREE.BoxGeometry(12, 0.12, 0.1), new THREE.MeshBasicMaterial({ color: "#ffffff" }));
-    finish.position.set(0, Race.Y(TRACK.finishY), -Race.DEPTH / 2 + 0.05);
-    const part = (p, material) => add(new THREE.BoxGeometry(p.hx * 2, p.hy * 2, p.hz * 2), material);
-    extras = {
-      spinners: sim.spinners.map((p) => [part(p, mats.blue), p]),
-      rows: [[sim.floor, mats.red], ...sim.gates.map((g) => [g, mats.orange])].flatMap(([row, m]) =>
-        row.plates.map((p) => ({ mesh: part(p, m), rod: add(new THREE.CylinderGeometry(0.14, 0.14, 1, 12), mats.steel), p, row }))),
-      camY: Race.Y(TRACK.gateY) + 6,
-    };
+    art ||= createTrackArt(sim);
+    art.reset();
+    group.add(art.root);
+    extras = { camY: Race.Y(TRACK.gateY) + 6, crossed: [] };
     buildBalls(sim.marbles, Race.R);
   }
 
@@ -270,6 +251,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   function clear() {
     scene.remove(group);
     group.traverse((o) => {
+      if (o.userData.keep) return;
       o.geometry?.dispose();
       o.material?.map?.dispose();
     });
@@ -445,28 +427,17 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
           Race.stepRace(sim);
           // 同一个人的多颗球只算一次名次
           while (won.length < winners && sim.scanned < sim.finished.length) {
-            const person = owners[sim.finished[sim.scanned++].i];
+            const { i } = sim.finished[sim.scanned++];
+            const person = owners[i];
             if (isWinner(person)) continue;
             won.push(person);
+            extras.crossed.push({ x: sim.marbles[i].body.translation().x });
             onSound("ding");
           }
           if (won.length >= winners && !doneAt) doneAt = sim.t;
         } else done = true;
         carry -= Race.DT;
       }
-    }
-    for (const [mesh, p] of extras.spinners) {
-      mesh.position.copy(p.body.translation());
-      mesh.quaternion.copy(p.body.rotation());
-    }
-    for (const e of extras.rows) {
-      const gone = !e.row.plates.length;
-      e.mesh.visible = e.rod.visible = !gone;
-      if (gone) continue;
-      const lift = e.p.lift || 0;
-      e.mesh.position.set(e.p.x, e.p.y + lift, e.p.z);
-      e.rod.position.set(e.p.x, e.p.y - 0.8 + lift / 2, 0);
-      e.rod.scale.y = 1.2 + lift;
     }
     const falling = sim.floorGoneAt !== null;
     const live = sim.marbles.filter((m) => !m.done).sort((a, b) => a.body.translation().y - b.body.translation().y);
@@ -476,9 +447,16 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     views.forEach((v, i) => { v.tag.visible = running && falling && (decided ? arrived.has(i) && isWinner(owners[i]) : leaders.has(i)); });
     // 镜头跟着领先者；结束时把最下面的底板收进画面
     const end = Race.Y(TRACK.finishY) + 0.5;
-    const target = !running || !falling ? Race.Y(TRACK.gateY) + 6 : decided ? end : Math.max(end, (live[0]?.body.translation().y ?? end) - 1);
+    // 画面比 3:4 更窄时镜头后退，保证赛道宽度完整，多出来的高度用来看更长的赛道
+    const slope = Math.tan((camera.fov / 2) * (Math.PI / 180));
+    const dist = 6.5 / (slope * camera.aspect) + 1.27; // 两侧灯轨正好入画
+    const target = !running || !falling ? Race.Y(TRACK.gateY) - 2.6 + dist * slope : decided ? end : Math.max(end, (live[0]?.body.translation().y ?? end) - 1);
     extras.camY += (target - extras.camY) * Math.min(1, dt * 3.5);
-    camera.position.set(0, extras.camY, 25);
+    // 光圈颜色对应名次：已有人冲线时，领先的弹珠争的是后面的名次
+    const medal = [];
+    if (running && falling && !decided) live.slice(0, Math.min(3, winners) - won.length).forEach((m, k) => (medal[won.length + k] = m));
+    art.update(sim, dt, extras.camY, medal, extras.crossed);
+    camera.position.set(0, extras.camY, dist);
     camera.lookAt(0, extras.camY, 0);
     sun.position.set(6, extras.camY + 12, 20);
     sun.target.position.set(0, extras.camY, 0);
@@ -564,6 +542,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     dispose() {
       cancelAnimationFrame(raf);
       clear();
+      art?.dispose();
       env.dispose();
       renderer.dispose();
     },
