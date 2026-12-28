@@ -3,9 +3,15 @@ import { GATES, PEGS, SPINNERS, TRACK, WALLS } from "./course.js";
 
 export const DT = 1 / 120;
 export const S = 1 / 50;
-export const DEPTH = 2.4;
+export const DEPTH = 1;
 export const R = 0.48;
 export const PLATES = 6;
+/** 弹珠很多时自动缩小半径，避免堆太高抛不起来 */
+export function radiusFor(count) {
+  if (count > 120) return 0.33;
+  if (count > 66) return 0.40;
+  return R;
+}
 export const X = (px) => (px - TRACK.width / 2) * S;
 export const Y = (py) => -py * S;
 const TOSS = 2.2; // 弹板行程，两次相同
@@ -23,7 +29,7 @@ export function createRace(RAPIER, count, { winners = 3, random = Math.random } 
   const box = (kind, pos, rot, hx, hy, hz, rest, fric) => addStatic(kind, pos, rot, { hx, hy, hz }, RAPIER.ColliderDesc.cuboid(hx, hy, hz), rest, fric);
   const none = { x: 0, y: 0, z: 0, w: 1 };
   const bottom = Y(TRACK.finishY) - 6;
-  const CEILING = 1.5;
+  const CEILING = 8.5;
   const half = (CEILING - bottom) / 2 + 1;
   const mid = (CEILING + bottom) / 2;
   for (const x of [-6.2, 6.2]) box("side", { x, y: mid, z: 0 }, none, 0.2, half, DEPTH / 2);
@@ -51,19 +57,22 @@ export function createRace(RAPIER, count, { winners = 3, random = Math.random } 
   const floor = { py: TRACK.gateY, plates: plateRow(TRACK.gateY), jumps: [], tosses: 0, nextAt: 0.6 };
   const gates = GATES.map((g) => ({ py: g.y, plates: plateRow(g.y), jumps: [], tosses: 0, nextAt: null, open: false }));
 
-  const perRow = 11;
+  const r = radiusFor(count);
+  const stepX = r * 2.18;
+  const perRow = Math.max(1, Math.floor((11.6 - r * 2) / stepX) + 1);
+  const startX = -((perRow - 1) * stepX) / 2 - r * 0.2;
+  const stepY = r * 2.12;
   const marbles = Array.from({ length: count }, (_, i) => {
-    const layer = i % 2;
-    const n = Math.floor(i / 2);
-    const x = -5.3 + (n % perRow) * 1.05 + (layer ? 0.2 : 0);
-    const y = Y(TRACK.gateY) + 0.7 + Math.floor(n / perRow) * 1.02;
-    const z = layer ? 0.55 : -0.55;
+    const row = Math.floor(i / perRow);
+    const x = startX + (i % perRow) * stepX + (row % 2 ? r * 0.4 : 0);
+    const y = Y(TRACK.gateY) + r + 0.22 + row * stepY;
+    const z = 0;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setCcdEnabled(true));
-    world.createCollider(RAPIER.ColliderDesc.ball(R).setRestitution(0.45).setFriction(0.2).setDensity(1), body);
+    world.createCollider(RAPIER.ColliderDesc.ball(r).setRestitution(0.58).setFriction(0.2).setDensity(1), body);
     return { i, body, done: false, best: y, since: 0 };
   });
 
-  return { world, marbles, statics, spinners, floor, gates, winners: Math.min(winners, count), finished: [], t: 0, floorGoneAt: null, nudges: 0, random };
+  return { world, marbles, r, statics, spinners, floor, gates, winners: Math.min(winners, count), finished: [], t: 0, floorGoneAt: null, nudges: 0, random };
 }
 
 const JUMP = 0.45;
@@ -147,7 +156,7 @@ export function stepRace(race) {
     const waiting = race.floorGoneAt === null || race.gates.some((g) => !g.open && p.y > Y(g.py));
     if (waiting || p.y < m.best - 0.8) { m.best = p.y; m.since = t; }
     else if (t - m.since > 6) {
-      m.body.setLinvel({ x: -p.x * 0.8 + (race.random() - 0.5) * 3, y: 5, z: (race.random() - 0.5) * 2 }, true);
+      m.body.setLinvel({ x: -p.x * 0.8 + (race.random() - 0.5) * 3, y: 5, z: 0 }, true);
       m.since = t;
       race.nudges++;
       race.spots?.push(`${Math.round(p.x / S + 300)},${Math.round(-p.y / S / 100) * 100}`);

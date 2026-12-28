@@ -12,7 +12,7 @@ import { FOV, buildMachine, viewFor } from "./machine.js";
 
 let ready = null;
 const initPhysics = () => (ready ||= RAPIER.init());
-const MAX_MARBLES = 120;
+const MAX_MARBLES = 200;
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
 /** 系统随机数：洗牌和随机种子都用它 */
@@ -213,7 +213,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     art.reset();
     group.add(art.root);
     extras = { camY: Race.Y(TRACK.gateY) + 6, crossed: [] };
-    buildBalls(sim.marbles, Race.R);
+    buildBalls(sim.marbles, sim.r);
   }
 
   function buildDrum() {
@@ -270,7 +270,8 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     settleUntil = 0;
   }
 
-  const capFor = () => (mode === "drum" ? Drum.MAX_BALLS : MAX_MARBLES);
+  let raceCap = MAX_MARBLES;
+  const capFor = () => (mode === "drum" ? Drum.MAX_BALLS : raceCap);
 
   function build() {
     camera.fov = mode === "race" ? 38 : FOV;
@@ -286,15 +287,43 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     clear();
     camera.userData.look = null;
     mode = nextMode;
+    if (options.maxBalls > 0) raceCap = options.maxBalls;
     winners = Math.max(1, Math.min(options.winners || 1, entries.length || 1));
     owners = expand(entries, capFor());
     build();
   }
 
+  /** 按现有顺序保留旧球位置，把新增的球追加到末尾，避免下面的球颜色/头像跳动 */
+  function mergeOwners(prevOwners, targetList) {
+    const remaining = new Map();
+    const sample = new Map();
+    for (const o of targetList) {
+      remaining.set(o.participant_id, (remaining.get(o.participant_id) || 0) + 1);
+      if (!sample.has(o.participant_id)) sample.set(o.participant_id, o);
+    }
+    const kept = [];
+    for (const o of prevOwners) {
+      if (!o) continue;
+      const n = remaining.get(o.participant_id) || 0;
+      if (n > 0) {
+        kept.push(o);
+        remaining.set(o.participant_id, n - 1);
+      }
+    }
+    const added = [];
+    for (const [id, n] of remaining) {
+      const proto = sample.get(id);
+      for (let k = 0; k < n; k++) added.push({ ...proto });
+    }
+    return [...kept, ...added];
+  }
+
   /** 名单变化（有人押分 / 撤回）时增减球，返回变化的人，供界面提示 */
   function update(entries, options = {}) {
     if (running || preparing) return [];
-    const next = expand(entries, capFor());
+    if (options.maxBalls > 0) raceCap = options.maxBalls;
+    const rawNext = expand(entries, capFor());
+    const next = mode === "race" && owners.length ? mergeOwners(owners, rawNext) : rawNext;
     const tally = (list) => list.reduce((m, o) => m.set(o.participant_id, (m.get(o.participant_id) || 0) + 1), new Map());
     const before = tally(views.length ? views.map((v, i) => (v ? owners[i] : null)).filter(Boolean) : []);
     const after = tally(next);
@@ -309,10 +338,28 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
         return changes;
       }
       const look = camera.userData.look;
+      const isRaceGrow = mode === "race" && sim && next.length > alive;
+      const prevCamY = extras.camY;
+      const prevDrops = isRaceGrow ? views.map((v) => ({ y: v?.dropY || 0, vy: v?.dropVy || 0 })) : [];
       clear();
       camera.userData.look = look;
       owners = next;
       build();
+      if (isRaceGrow) {
+        if (typeof prevCamY === "number") extras.camY = prevCamY;
+        // 仅新加的球从上方落下，保留上一批尚未落稳的球，不改动物理初始位置（保证试算结果一致）
+        for (let i = 0; i < views.length; i++) {
+          const v = views[i];
+          if (!v) continue;
+          if (i < alive && prevDrops[i]?.y) {
+            v.dropY = prevDrops[i].y;
+            v.dropVy = prevDrops[i].vy;
+          } else if (i >= alive) {
+            v.dropY = 10 + (i - alive) * 0.85;
+            v.dropVy = 0;
+          }
+        }
+      }
       return changes;
     }
     sim.draws = winners;
@@ -367,6 +414,8 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     winners = targets.length;
     onDone = finished || null;
     if (mode === "race") {
+      // 开跑前把还在空中下落的视觉偏移归零，确保与物理初始位置一致
+      for (const v of views) if (v) v.dropY = v.dropVy = 0;
       preparing = true;
       const ok = await planRace();
       preparing = false;
@@ -431,7 +480,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
             const person = owners[i];
             if (isWinner(person)) continue;
             won.push(person);
-            extras.crossed.push({ x: sim.marbles[i].body.translation().x });
+            extras.crossed.push({ x: sim.marbles[i].body.translation().x, marble: sim.marbles[i] });
             onSound("ding");
           }
           if (won.length >= winners && !doneAt) doneAt = sim.t;
@@ -440,6 +489,22 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
       }
     }
     const falling = sim.floorGoneAt !== null;
+    if (!running) {
+      for (const v of views) {
+        if (!v?.dropY) continue;
+        v.dropVy = (v.dropVy || 0) - 34 * dt;
+        v.dropY += v.dropVy * dt;
+        if (v.dropY <= 0) {
+          v.dropY = 0;
+          if (Math.abs(v.dropVy) > 2.2) {
+            v.dropVy = -v.dropVy * 0.42;
+            v.dropY = 0.001;
+          } else {
+            v.dropVy = 0;
+          }
+        }
+      }
+    }
     const live = sim.marbles.filter((m) => !m.done).sort((a, b) => a.body.translation().y - b.body.translation().y);
     const decided = won.length >= winners;
     const leaders = new Set(live.slice(0, 3).map((m) => m.i));
@@ -450,12 +515,12 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     // 画面比 3:4 更窄时镜头后退，保证赛道宽度完整，多出来的高度用来看更长的赛道
     const slope = Math.tan((camera.fov / 2) * (Math.PI / 180));
     const dist = 6.5 / (slope * camera.aspect) + 1.27; // 两侧灯轨正好入画
-    const target = !running || !falling ? Race.Y(TRACK.gateY) - 2.6 + dist * slope : decided ? end : Math.max(end, (live[0]?.body.translation().y ?? end) - 1);
+    const prepBase = Race.Y(TRACK.gateY) - 2.6 + dist * slope;
+    const pileTop = sim.marbles.length ? Math.max(...sim.marbles.map((m) => m.body.translation().y)) + sim.r : Race.Y(TRACK.gateY);
+    const prepTarget = Math.max(prepBase, pileTop + 2.5 - dist * slope);
+    const target = !running || !falling ? prepTarget : decided ? end : Math.max(end, (live[0]?.body.translation().y ?? end) - 1);
     extras.camY += (target - extras.camY) * Math.min(1, dt * 3.5);
-    // 光圈颜色对应名次：已有人冲线时，领先的弹珠争的是后面的名次
-    const medal = [];
-    if (running && falling && !decided) live.slice(0, Math.min(3, winners) - won.length).forEach((m, k) => (medal[won.length + k] = m));
-    art.update(sim, dt, extras.camY, medal, extras.crossed);
+    art.update(sim, dt, extras.camY, extras.crossed);
     camera.position.set(0, extras.camY, dist);
     camera.lookAt(0, extras.camY, 0);
     sun.position.set(6, extras.camY + 12, 20);
@@ -519,9 +584,10 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
       for (const v of views) {
         if (!v) continue;
         const p = v.body.translation();
-        v.mesh.position.set(p.x, p.y, p.z);
+        const dy = running ? 0 : (v.dropY || 0);
+        v.mesh.position.set(p.x, p.y + dy, p.z);
         v.mesh.quaternion.copy(v.body.rotation());
-        v.tag.position.set(p.x, p.y + 0.95, p.z);
+        v.tag.position.set(p.x, p.y + dy + 0.95, p.z);
       }
     }
     renderer.render(scene, camera);

@@ -37,7 +37,7 @@ SPINNERS.push({ x: 450, y: 5660, len: 78, speed: -2.8 }, { x: 200, y: 5670, len:
 pegField(5890, 3, 7, 0.7);
 wall(600, 6260, 180, 6425);
 wall(0, 6560, 420, 6725);
-SPINNERS.push({ x: 440, y: 6900, len: 90, speed: 3 }, { x: 170, y: 6925, len: 94, speed: -3 });
+SPINNERS.push({ x: 440, y: 6900, len: 108, speed: -3 }, { x: 170, y: 6925, len: 94, speed: 3 });
 pegField(7135, 2, 8, 0.95);
 SPINNERS.push({ x: 300, y: 7455, len: 128, speed: 2.8 });
 wall(0, 7640, 232, 7790);

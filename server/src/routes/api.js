@@ -1116,13 +1116,14 @@ export function createApiRouter(io, { basePath = "" } = {}) {
     const stakeUnit = b.stake_unit_points !== undefined && b.stake_unit_points !== "" ? Math.max(0, Math.round(Number(b.stake_unit_points) || 0)) : 5;
     const minStake = stakeUnit === 0 ? 0 : Math.max(stakeUnit, Math.round(Number(b.min_stake_points) || stakeUnit));
     const maxTickets = stakeUnit === 0 ? 1 : Math.max(0, Math.round(Number(b.max_tickets_per_person) || 0));
+    const maxTotalTickets = Math.max(0, Math.round(Number(b.max_total_tickets) || 0));
 
     await writeQueue.enqueue(() => {
       db.prepare(`
         INSERT INTO lottery_round (
           id, session_id, title, prize_ids_json, spin_target, spin_style,
-          quota_per_draw, target_winner_count, stake_unit_points, min_stake_points, max_tickets_per_person, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')
+          quota_per_draw, target_winner_count, stake_unit_points, min_stake_points, max_tickets_per_person, max_total_tickets, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')
       `).run(
         id,
         req.params.sessionId,
@@ -1134,7 +1135,8 @@ export function createApiRouter(io, { basePath = "" } = {}) {
         Math.max(1, Number(b.target_winner_count) || 1),
         stakeUnit,
         minStake,
-        maxTickets
+        maxTickets,
+        maxTotalTickets
       );
     });
 
@@ -1153,12 +1155,13 @@ export function createApiRouter(io, { basePath = "" } = {}) {
     const nextStakeUnit = b.stake_unit_points !== undefined ? Math.max(0, Math.round(Number(b.stake_unit_points) || 0)) : existing.stake_unit_points;
     const nextMinStake = nextStakeUnit === 0 ? 0 : (b.min_stake_points !== undefined ? Math.max(nextStakeUnit, Math.round(Number(b.min_stake_points) || nextStakeUnit)) : Math.max(nextStakeUnit, existing.min_stake_points));
     const nextMaxTickets = nextStakeUnit === 0 ? 1 : (b.max_tickets_per_person !== undefined ? Math.max(0, Math.round(Number(b.max_tickets_per_person) || 0)) : Number(existing.max_tickets_per_person || 0));
+    const nextMaxTotalTickets = b.max_total_tickets !== undefined ? Math.max(0, Math.round(Number(b.max_total_tickets) || 0)) : Number(existing.max_total_tickets || 0);
 
     await writeQueue.enqueue(() => {
       db.prepare(`
         UPDATE lottery_round SET
           title = ?, prize_ids_json = ?, spin_style = ?, quota_per_draw = ?,
-          target_winner_count = ?, stake_unit_points = ?, min_stake_points = ?, max_tickets_per_person = ?, status = ?
+          target_winner_count = ?, stake_unit_points = ?, min_stake_points = ?, max_tickets_per_person = ?, max_total_tickets = ?, status = ?
         WHERE id = ?
       `).run(
         b.title ?? existing.title,
@@ -1169,6 +1172,7 @@ export function createApiRouter(io, { basePath = "" } = {}) {
         nextStakeUnit,
         nextMinStake,
         nextMaxTickets,
+        nextMaxTotalTickets,
         b.status ?? existing.status,
         existing.id
       );

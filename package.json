@@ -15,6 +15,7 @@
   ],
   "scripts": {
     "dev:server": "npm run dev -w server",
+    "dev:screen": "vite client-screen",
     "start": "node --env-file-if-exists=.env server/src/index.js",
     "hud": "node tools/token-hud/server.mjs",
     "build:screen": "vite build client-screen",

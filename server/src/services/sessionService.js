@@ -702,6 +702,7 @@ export function hydrateLotteryRound(roundRow) {
     stake_unit_points: Number(roundRow.stake_unit_points ?? 0),
     min_stake_points: Number(roundRow.min_stake_points ?? 0),
     max_tickets_per_person: Number(roundRow.max_tickets_per_person ?? 0),
+    max_total_tickets: Number(roundRow.max_total_tickets ?? 0),
     is_free: Number(roundRow.stake_unit_points ?? 0) === 0,
     can_withdraw: roundRow.status === "open" && draws.length === 0,
     prize_ids: prizeIds,
@@ -932,6 +933,17 @@ export function stakeLotteryInDb({ sessionId, lotteryRoundId, participantId, sta
     const existingTickets = Number(existing?.tickets || 0);
     const stakeUnit = Math.max(0, Number(round.stake_unit_points ?? 0));
     const maxTickets = Math.max(0, Number(round.max_tickets_per_person ?? 0));
+    const maxTotalTickets = Math.max(0, Number(round.max_total_tickets ?? 0));
+    const currentTotalTickets = maxTotalTickets > 0
+      ? Number(db.prepare("SELECT COALESCE(SUM(tickets), 0) AS total FROM lottery_entry WHERE lottery_round_id = ?").get(round.id)?.total || 0)
+      : 0;
+    const assertTotalCap = (adding) => {
+      if (maxTotalTickets <= 0 || currentTotalTickets + adding <= maxTotalTickets) return;
+      const remainTotal = Math.max(0, maxTotalTickets - currentTotalTickets);
+      throw new Error(remainTotal > 0
+        ? `本轮总份数上限为 ${maxTotalTickets} 份，当前仅剩 ${remainTotal} 份`
+        : `本轮总份数已达上限（${maxTotalTickets} 份）`);
+    };
 
     let pts = 0;
     let addTickets = 0;
@@ -943,6 +955,7 @@ export function stakeLotteryInDb({ sessionId, lotteryRoundId, participantId, sta
       }
       pts = 0;
       addTickets = 1;
+      assertTotalCap(addTickets);
     } else {
       if (participant.total_score <= 0) throw new Error("可用积分不足");
       pts = Math.round(Number(stakedPoints) || 0);
@@ -963,6 +976,7 @@ export function stakeLotteryInDb({ sessionId, lotteryRoundId, participantId, sta
           ? `本轮每人最多押 ${maxTickets} 份，您已押 ${existingTickets} 份，最多还可再押 ${remain} 份`
           : `本轮每人最多押 ${maxTickets} 份，您已达到上限`);
       }
+      assertTotalCap(addTickets);
       recordScoreChange({
         sessionId,
         participantId: participant.id,

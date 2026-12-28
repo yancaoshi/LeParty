@@ -209,17 +209,19 @@ function idle3d() {
   if (!ready3d || !stage3d.value || !props.round || props.round.spin_style === "wheel" || frozenPool.value) return;
   const pool = props.round.candidate_pool || [];
   const key = `${props.round.id}|${mode3d.value}`;
+  const maxBalls = Number(props.round?.max_total_tickets || 0);
   if (built !== key) {
     built = key;
-    stage3d.value.setup(entries(pool), quota(pool));
-  } else stage3d.value.update(entries(pool), quota(pool));
+    stage3d.value.setup(entries(pool), quota(pool), maxBalls);
+  } else stage3d.value.update(entries(pool), quota(pool), maxBalls);
 }
 
 function run3d(start) {
   // 空闲场景和开奖名单一致时直接用，不重新摆场
   const key = `${start.lotteryRoundId}|${mode3d.value}`;
-  if (built === key) stage3d.value.update(entries(start.poolBeforeDraw), start.count);
-  else stage3d.value.setup(entries(start.poolBeforeDraw), start.count);
+  const maxBalls = Number(props.round?.max_total_tickets || 0);
+  if (built === key) stage3d.value.update(entries(start.poolBeforeDraw), start.count, maxBalls);
+  else stage3d.value.setup(entries(start.poolBeforeDraw), start.count, maxBalls);
   built = key;
   stage3d.value.start((start.newWinners || []).map((w) => w.id), () => {
     if (activeDraw === start) reportPlayed(start);

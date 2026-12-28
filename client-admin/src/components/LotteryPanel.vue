@@ -27,7 +27,7 @@
     <!-- 2. Lottery Rounds CRUD -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
       <h3 class="text-sm font-bold text-white">2. 抽奖轮次与规则设置（支持 0 分免费抽 · 每人份数上限 · 开抽前可撤回 · 同轮不连中）</h3>
-      <div class="grid grid-cols-1 md:grid-cols-7 gap-2.5">
+      <div class="grid grid-cols-1 md:grid-cols-8 gap-2.5">
         <input v-model="roundForm.title" placeholder="轮次名称（如：二等奖抽取）" class="md:col-span-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
         <select v-model="roundForm.spin_style" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
           <option value="wheel">大转盘（固定 1 名/次）</option>
@@ -36,7 +36,8 @@
         </select>
         <input v-model.number="roundForm.target_winner_count" type="number" min="1" placeholder="总名额" title="本轮总中奖名额" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
         <input v-model.number="roundForm.stake_unit_points" type="number" min="0" placeholder="每份分值(0免费)" title="每份所需押分，填 0 表示免费抽奖" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
-        <input v-model.number="roundForm.max_tickets_per_person" type="number" min="0" placeholder="限押份数(0不限)" title="每人最多可押几份，0 表示不限制" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        <input v-model.number="roundForm.max_tickets_per_person" type="number" min="0" placeholder="每人限押(0不限)" title="每人最多可押几份，0 表示不限制" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        <input v-model.number="roundForm.max_total_tickets" type="number" min="0" placeholder="总上限(0不限)" title="本轮总份数/弹珠数上限，0 表示不限制" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
         <button @click="addRound" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">+ 新建轮次</button>
       </div>
       <div class="text-[11px] text-slate-400">
@@ -79,11 +80,15 @@
               押分规则：每 {{ r.stake_unit_points }} 分 = 1 份
               · {{ Number(r.max_tickets_per_person) > 0 ? `每人限押 ${r.max_tickets_per_person} 份` : "份数不限" }}
             </template>
+            · {{ Number(r.max_total_tickets) > 0 ? `总上限 ${r.max_total_tickets} 份` : "总份数不限" }}
             · 已参与 {{ r.entries?.length || 0 }} 人 / {{ r.total_tickets }} 份
           </div>
           <div class="flex flex-wrap items-center gap-3 text-slate-400">
             <label v-if="!(r.is_free || Number(r.stake_unit_points) === 0)">每人限押
               <input type="number" min="0" :value="r.max_tickets_per_person" @change="saveRound(r, 'max_tickets_per_person', $event)" class="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-white" /> 份（0 不限）
+            </label>
+            <label>总上限
+              <input type="number" min="0" :value="r.max_total_tickets || 0" @change="saveRound(r, 'max_total_tickets', $event)" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-white" /> 份（0 不限）
             </label>
             <label>总名额
               <input type="number" min="1" :value="r.target_winner_count" @change="saveRound(r, 'target_winner_count', $event)" class="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-white" />
@@ -129,6 +134,7 @@ const roundForm = reactive({
   target_winner_count: 3,
   stake_unit_points: 5,
   max_tickets_per_person: 2,
+  max_total_tickets: 0,
   prize_ids: [],
 });
 

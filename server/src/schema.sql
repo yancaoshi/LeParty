@@ -238,6 +238,7 @@ CREATE TABLE IF NOT EXISTS lottery_round (
   stake_unit_points INTEGER NOT NULL DEFAULT 5,
   min_stake_points INTEGER NOT NULL DEFAULT 5,
   max_tickets_per_person INTEGER NOT NULL DEFAULT 0,
+  max_total_tickets INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'idle',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

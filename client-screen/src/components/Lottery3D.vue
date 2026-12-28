@@ -106,17 +106,17 @@ function onUpdate(s) {
   Object.assign(status, { preparing: s.preparing, running: s.running, balls: s.balls, done: s.done, winners: s.winners, ranking: s.ranking.slice(0, 10), canOpen: s.canOpen });
 }
 
-function setup(list, winners) {
+function setup(list, winners, maxBalls = 0) {
   people.value = list;
   layout();
   key = "";
-  view?.setup(props.mode, list, { winners });
+  view?.setup(props.mode, list, { winners, maxBalls });
 }
-function update(list, winners) {
+function update(list, winners, maxBalls = 0) {
   people.value = list;
   layout();
   key = "";
-  for (const c of view?.update(list, { winners }) || []) {
+  for (const c of view?.update(list, { winners, maxBalls }) || []) {
     const item = { ...c, key: ++joinKey };
     joins.value = [...joins.value.slice(-4), item];
     if (c.delta > 0) playSound("ding");

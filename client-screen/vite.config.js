@@ -11,6 +11,19 @@ export default defineConfig({
       "@shared": path.resolve(__dirname, "../client-shared"),
     },
   },
+  server: {
+    port: 33332,
+    strictPort: true,
+    proxy: {
+      "/api": "http://localhost:33333",
+      "/uploads": "http://localhost:33333",
+      "/shared": "http://localhost:33333",
+      "/socket.io": {
+        target: "http://localhost:33333",
+        ws: true,
+      },
+    },
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,

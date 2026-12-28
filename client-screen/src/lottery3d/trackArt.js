@@ -285,7 +285,7 @@ export function createTrackArt(sim) {
   line.position.set(0, FINISH_Y, FRONT + 0.05);
   addSign("终点", FINISH_Y - 2.6, "#ffd23f", 8, 180);
 
-  // ---- 领先者光圈 ----
+  // ---- 冲线后冠亚季军光圈 ----
   const halos = MEDALS.map((c) => {
     const h = mesh(new THREE.RingGeometry(R + 0.05, R + 0.19, 36), neon(c, { side: THREE.DoubleSide }), root, false);
     h.visible = false;
@@ -327,10 +327,9 @@ export function createTrackArt(sim) {
   /**
    * @param race    当前物理场景
    * @param camY    镜头高度（只更新附近的灯）
-   * @param leaders 领先的弹珠，按名次，最多 3 颗
    * @param winners 已决出名次的弹珠，用来放彩纸
    */
-  function update(race, dt, camY, leaders, winners) {
+  function update(race, dt, camY, winners) {
     clock += dt;
     tex.chevron.offset.x = -(clock * 0.9) % 1;
 
@@ -349,8 +348,9 @@ export function createTrackArt(sim) {
     }));
 
     // 被撞到的挡钉和弹柱闪一下
+    const ballR = race.r || R;
     const live = race.marbles.filter((m) => !m.done).map((m) => m.body.translation());
-    const touch = (o) => live.some((m) => Math.abs(m.y - o.y) < 1.2 && Math.hypot(m.x - o.x, m.y - o.y) < R + o.r + 0.07);
+    const touch = (o) => live.some((m) => Math.abs(m.y - o.y) < 1.2 && Math.hypot(m.x - o.x, m.y - o.y) < ballR + o.r + 0.07);
     pegs.forEach((p, i) => {
       p.flash = touch(p) ? 1 : Math.max(0, p.flash - dt * 2.6);
       caps.setColorAt(i, color.copy(p.color).lerp(white, p.flash));
@@ -374,10 +374,14 @@ export function createTrackArt(sim) {
     }
     bulbs.instanceColor.needsUpdate = true;
 
+    const haloScale = (race.r || R) / R;
     halos.forEach((h, i) => {
-      const m = leaders[i];
+      const m = winners[i]?.marble;
       h.visible = !!m;
-      if (m) h.position.copy(m.body.translation());
+      if (m) {
+        h.position.copy(m.body.translation());
+        h.scale.setScalar(haloScale);
+      }
     });
 
     while (celebrated < winners.length) {

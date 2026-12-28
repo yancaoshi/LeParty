@@ -63,6 +63,7 @@ addColumnIfMissing("stage", "hide_options_until_open", "INTEGER NOT NULL DEFAULT
 addColumnIfMissing("stage", "repeatable", "INTEGER NOT NULL DEFAULT 0");
 addColumnIfMissing("stage", "round_no", "INTEGER NOT NULL DEFAULT 1");
 addColumnIfMissing("lottery_round", "max_tickets_per_person", "INTEGER NOT NULL DEFAULT 0");
+addColumnIfMissing("lottery_round", "max_total_tickets", "INTEGER NOT NULL DEFAULT 0");
 addColumnIfMissing("screen_theme", "font_scale", "REAL NOT NULL DEFAULT 1.15");
 addColumnIfMissing("screen_theme", "media_scale", "REAL NOT NULL DEFAULT 1.15");
 addColumnIfMissing("participant", "seq_no", "INTEGER");

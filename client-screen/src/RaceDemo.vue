@@ -17,10 +17,20 @@
         <div class="max-w-[94vw] px-[4vw] py-[4vh] rounded-3xl border-4 text-center" style="background: var(--theme-surface); border-color: var(--theme-accent);">
           <div class="text-3xl font-black mb-6" style="color: var(--theme-accent);">第 {{ round }} 局名次</div>
           <div class="flex items-end justify-center gap-[3vw]">
-            <div v-for="(p, i) in podium" :key="p.participant_id" class="flex flex-col items-center gap-3">
-              <AvatarBadge :photo="p.photo_now_path" :avatar="p.avatar" :name="p.nickname" size="2xl" />
-              <div class="font-black whitespace-nowrap" style="font-size: clamp(1rem, 5vmin, 2.25rem); color: var(--theme-text);">{{ p.nickname }}</div>
-              <div class="leading-none" style="font-size: clamp(2.5rem, 11vmin, 5rem);" role="img" :aria-label="`第 ${i + 1} 名`">{{ ["🥇", "🥈", "🥉"][i] }}</div>
+            <div
+              v-for="slot in podiumSlots"
+              :key="slot.person.participant_id"
+              class="flex flex-col items-center gap-3"
+              :class="slot.rank === 0 ? 'pb-6' : ''"
+            >
+              <AvatarBadge
+                :photo="slot.person.photo_now_path"
+                :avatar="slot.person.avatar"
+                :name="slot.person.nickname"
+                size="2xl"
+              />
+              <div class="font-black whitespace-nowrap" style="font-size: clamp(1rem, 5vmin, 2.25rem); color: var(--theme-text);">{{ slot.person.nickname }}</div>
+              <div class="leading-none" style="font-size: clamp(2.5rem, 11vmin, 5rem);" role="img" :aria-label="`第 ${slot.rank + 1} 名`">{{ ["🥇", "🥈", "🥉"][slot.rank] }}</div>
             </div>
           </div>
         </div>
@@ -30,7 +40,7 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue";
 import AvatarBadge from "@shared/components/AvatarBadge.vue";
 import { withBase } from "@shared/basePath.js";
 import { apiFetch, resolveSessionId } from "@shared/socket.js";
@@ -49,6 +59,11 @@ const stage = ref(null);
 const theme = ref(THEME_PRESETS.crimson);
 const round = ref(0);
 const podium = ref([]);
+// 按领奖台习惯排列：亚军（左）、冠军（中，略高）、季军（右）
+const podiumSlots = computed(() => {
+  const order = podium.value.length === 3 ? [1, 0, 2] : podium.value.map((_, i) => i);
+  return order.map((rank) => ({ rank, person: podium.value[rank] }));
+});
 let runners = FALLBACK;
 let timer = null;
 let watchdog = null;
