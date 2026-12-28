@@ -359,9 +359,10 @@
         <!-- Rehearsal Test Mode Drawer -->
         <div v-if="testMode" class="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-3.5 space-y-2">
           <div class="text-xs font-bold text-amber-300">🧪 彩排测试工具</div>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2">
             <button @click="seedDemo" class="py-2 rounded-xl bg-slate-800 text-amber-200 text-xs font-bold whitespace-nowrap">生成演练数据</button>
             <button @click="resetCurrentStage" class="py-2 rounded-xl bg-slate-800 text-sky-200 text-xs font-bold whitespace-nowrap">重置本阶段</button>
+            <button @click="undoLastLotteryDraw" :disabled="!activeLotteryRound?.draws?.length" class="py-2 rounded-xl bg-slate-800 text-amber-300 text-xs font-bold whitespace-nowrap disabled:opacity-40">撤回上一抽</button>
             <button @click="resetCurrentLottery" class="py-2 rounded-xl bg-slate-800 text-rose-200 text-xs font-bold whitespace-nowrap">重置抽奖</button>
           </div>
         </div>
@@ -776,6 +777,18 @@ async function resetCurrentStage() {
   if (!currentStage.value) return;
   const resp = await emitAck(socket, "stage:reset", { sessionId: sessionId.value, stageId: currentStage.value.id });
   if (resp?.ok) showToast("本阶段已重置", "warn");
+}
+
+async function undoLastLotteryDraw() {
+  const r = activeLotteryRound.value;
+  if (!r || !r.draws?.length) return;
+  if (!window.confirm(`确认撤回《${r.title}》的最近一次开奖吗？前面已确认的中奖记录会保留。`)) return;
+  try {
+    await apiFetch(`/api/sessions/${sessionId.value}/lottery-rounds/${r.id}/undo-last-draw`, { method: "POST" });
+    showToast("已撤回上一抽，可重新开出本次名额", "warn");
+  } catch (e) {
+    showToast(e.message, "error");
+  }
 }
 
 async function resetCurrentLottery() {

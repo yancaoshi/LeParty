@@ -64,6 +64,7 @@
           <div class="flex items-center justify-between">
             <span class="font-black text-sm text-amber-300">{{ r.title }}</span>
             <div class="flex gap-2">
+              <button v-if="r.draws?.length" @click="undoLastDraw(r)" class="text-amber-300 hover:underline font-bold">撤回上一抽</button>
               <button @click="resetRound(r.id)" class="text-sky-400 hover:underline font-bold">重置中奖</button>
               <button @click="deleteRound(r.id)" class="text-rose-400 hover:underline font-bold">删除</button>
             </div>
@@ -199,6 +200,15 @@ async function verifyRound(r) {
       names: d.winnerIds.map((id) => d.pool.find((e) => e.participant_id === id)?.nickname).join("、"),
     };
   });
+}
+
+async function undoLastDraw(round) {
+  if (!window.confirm(`确认撤回《${round.title}》的最近一次开奖吗？前面已确认的中奖记录会保留。`)) return;
+  delete proofs[round.id];
+  delete legacy[round.id];
+  await apiFetch(`/api/sessions/${props.sessionId}/lottery-rounds/${round.id}/undo-last-draw`, { method: "POST" });
+  showToast("已撤回上一抽，可重新开出本次名额", "warn");
+  emit("refresh");
 }
 
 async function resetRound(id) {

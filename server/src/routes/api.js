@@ -1199,6 +1199,23 @@ export function createApiRouter(io, { basePath = "" } = {}) {
     res.json({ ok: true });
   });
 
+  // 撤回最近一次开奖（保留前面已确认的中奖记录），用于误点或大屏异常重开本次
+  router.post("/sessions/:sessionId/lottery-rounds/:roundId/undo-last-draw", async (req, res) => {
+    const round = db.prepare("SELECT id FROM lottery_round WHERE id = ? AND session_id = ?").get(req.params.roundId, req.params.sessionId);
+    if (!round) return res.status(404).json({ error: "round_not_found" });
+    const removed = await writeQueue.enqueue(() => {
+      pendingDraws.delete(round.id);
+      const last = db.prepare("SELECT id, draw_index, winner_participant_ids_json FROM lottery_draw WHERE lottery_round_id = ? ORDER BY draw_index DESC LIMIT 1").get(round.id);
+      if (!last) return null;
+      db.prepare("DELETE FROM lottery_draw WHERE id = ?").run(last.id);
+      db.prepare("UPDATE lottery_round SET status = 'open' WHERE id = ? AND session_id = ?").run(round.id, req.params.sessionId);
+      return last;
+    });
+    if (!removed) return res.status(400).json({ error: "no_draw_to_undo", message: "本轮暂无可撤回的开奖记录" });
+    broadcastState(req.params.sessionId);
+    res.json({ ok: true, undoneDrawIndex: removed.draw_index });
+  });
+
   // 验算：返回已公布开奖的种子、指纹和当时的票号名单
   router.get("/sessions/:sessionId/lottery-rounds/:roundId/verify", (req, res) => {
     const round = db.prepare("SELECT id, title FROM lottery_round WHERE id = ? AND session_id = ?").get(req.params.roundId, req.params.sessionId);
