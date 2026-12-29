@@ -952,9 +952,12 @@ function toggleMute() {
   setMuted(muted.value);
 }
 
-// 待机氛围画面
-const ambient = ref({ config: { mode: "title" }, people: [] });
-const ambientMode = computed(() => ambient.value.config.mode || "title");
+// 待机氛围画面（URL 带 ?demo=title|fire|finale|bonfire|balloons 时仅当前页生效，不改服务端配置）
+const AMBIENT_MODES = ["title", "fire", "finale", "bonfire", "balloons"];
+const demoParam = new URLSearchParams(location.search).get("demo");
+const ambientOverride = ref(AMBIENT_MODES.includes(demoParam) ? demoParam : "");
+const ambient = ref({ config: { mode: ambientOverride.value || "title" }, people: [] });
+const ambientMode = computed(() => ambientOverride.value || ambient.value.config.mode || "title");
 async function loadAmbient() {
   if (!sessionId.value) return;
   try {
@@ -970,6 +973,7 @@ function loadCampfire() {
   socket.emit("campfire:state", { sessionId: sessionId.value }, (r) => r?.ok && (campfire.value = r));
 }
 function setAmbient(mode) {
+  ambientOverride.value = "";
   socket.emit("screen:ambient", { sessionId: sessionId.value, mode });
 }
 

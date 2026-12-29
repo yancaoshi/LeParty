@@ -14,6 +14,7 @@
     "client-audience"
   ],
   "scripts": {
+    "dev": "node scripts/dev-all.mjs",
     "dev:server": "npm run dev -w server",
     "dev:screen": "vite client-screen",
     "start": "node --env-file-if-exists=.env server/src/index.js",
