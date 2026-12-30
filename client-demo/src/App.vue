@@ -4,6 +4,7 @@
     <RaceDemo v-if="mode === 'race'" />
     <QuizDemo v-else-if="mode === 'quiz'" />
     <MatchDemo v-else-if="mode === 'match'" />
+    <GiftDemo v-else-if="mode === 'gifts'" />
 
     <template v-else>
       <!-- 背景层 -->
@@ -58,6 +59,7 @@ import DemoMenu, { DEMO_KEYS } from "./components/DemoMenu.vue";
 const RaceDemo = defineAsyncComponent(() => import("./components/RaceDemo.vue"));
 const QuizDemo = defineAsyncComponent(() => import("./components/QuizDemo.vue"));
 const MatchDemo = defineAsyncComponent(() => import("./components/MatchDemo.vue"));
+const GiftDemo = defineAsyncComponent(() => import("./components/GiftDemo.vue"));
 
 function readMode() {
   const key = new URLSearchParams(location.search).get("demo");
