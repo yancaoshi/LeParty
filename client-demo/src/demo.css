@@ -1,2 +1,3 @@
 @import "@shared/styles/base.css";
 @source "../../client-screen/src";
+@source "../../client-audience/src/components/ClassicMatchGame.vue";

@@ -10,6 +10,7 @@ export default defineConfig({
     alias: {
       "@shared": path.resolve(__dirname, "../client-shared"),
       "@screen": path.resolve(__dirname, "../client-screen/src"),
+      "@audience": path.resolve(__dirname, "../client-audience/src"),
     },
   },
   server: {
