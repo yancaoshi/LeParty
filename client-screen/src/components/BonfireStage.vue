@@ -21,7 +21,7 @@
     <!-- 仅在 ?demo=bonfire 调试模式下显示的参数面板 -->
     <div
       v-if="isDemo"
-      class="fixed left-4 bottom-4 z-30 w-72 rounded-2xl border border-amber-300/35 bg-slate-950/80 backdrop-blur-md text-xs text-slate-100 shadow-2xl overflow-hidden"
+      class="fixed left-16 bottom-3 z-30 w-72 rounded-2xl border border-amber-300/35 bg-slate-950/80 backdrop-blur-md text-xs text-slate-100 shadow-2xl overflow-hidden"
     >
       <div class="flex items-center justify-between px-3 py-2 border-b border-white/10">
         <span class="font-black text-amber-300">篝火调试面板</span>

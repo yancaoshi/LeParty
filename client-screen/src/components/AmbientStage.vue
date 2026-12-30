@@ -1,7 +1,8 @@
 <template>
   <div class="absolute inset-0 z-[5] overflow-hidden">
     <BonfireStage v-if="mode === 'bonfire'" :config="config" :campfire="campfire" />
-    <canvas v-show="mode !== 'bonfire'" ref="canvas" class="absolute inset-0 w-full h-full"></canvas>
+    <BalloonsStage v-else-if="mode === 'balloons'" :people="people" />
+    <canvas v-show="mode !== 'bonfire' && mode !== 'balloons'" ref="canvas" class="absolute inset-0 w-full h-full"></canvas>
     <!-- 标题移到顶部 -->
     <div class="absolute top-0 inset-x-0 flex items-center justify-center gap-5 pt-5 px-40 pointer-events-none">
       <EventLogo :logo="logo" class="h-[11vh] w-[11vh] shrink-0 drop-shadow-lg" />
@@ -16,11 +17,11 @@
 <script setup>
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { createParticles } from "../ambient/particles.js";
-import { createBalloons } from "../ambient/balloons.js";
 import EventLogo from "@shared/components/EventLogo.vue";
 
-// three.js 体积大，进入篝火画面时才加载
+// three.js 体积大，进入篝火或 3D 气球画面时才加载
 const BonfireStage = defineAsyncComponent(() => import("./BonfireStage.vue"));
+const BalloonsStage = defineAsyncComponent(() => import("./BalloonsStage.vue"));
 
 const props = defineProps({
   mode: { type: String, required: true },
@@ -41,8 +42,8 @@ let last = 0;
 
 function build() {
   start = 0;
-  if (props.mode === "bonfire") scene = null;
-  else scene = props.mode === "balloons" ? createBalloons(props.people) : createParticles(props.mode, props.people, props.config);
+  if (props.mode === "bonfire" || props.mode === "balloons") scene = null;
+  else scene = createParticles(props.mode, props.people, props.config);
 }
 // 名单只在人员或照片变化时重建，避免每次广播都打断动画
 watch(

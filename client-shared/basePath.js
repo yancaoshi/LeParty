@@ -7,7 +7,7 @@ function detectAppBase() {
     }
   }
   const pathname = window.location.pathname || "/";
-  const match = pathname.match(/^(.*)\/(?:registration|admin|host|screen|play)(?:\/.*)?$/);
+  const match = pathname.match(/^(.*)\/(?:registration|admin|host|screen|play|demo)(?:\/.*)?$/);
   if (match) {
     return match[1].replace(/\/+$/, "");
   }

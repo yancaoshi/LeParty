@@ -14,6 +14,18 @@
     <div v-else-if="loading" class="absolute inset-0 flex items-center justify-center text-xl font-bold text-white/80">3D 场景加载中…</div>
     <div v-else-if="!people.length" class="absolute inset-0 flex items-center justify-center text-xl font-bold text-white/80">等待观众押分参与…</div>
     <div v-if="status.preparing" class="absolute bottom-3 px-5 py-2 rounded-full bg-black/70 text-lg font-black text-amber-200">准备开跑…</div>
+    <Teleport to="body">
+      <button
+        v-if="audioLocked"
+        type="button"
+        @click.stop="enableAudio"
+        aria-label="点击开启声音"
+        title="点击开启声音"
+        class="fixed top-3 right-16 z-50 w-11 h-11 rounded-xl bg-black/60 border border-white/20 text-white flex items-center justify-center backdrop-blur opacity-30 hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+      >
+        <VolumeX class="w-5 h-5" />
+      </button>
+    </Teleport>
     <!-- 有人押分 / 撤回：顶部弹出提示 -->
     <transition-group name="fade" tag="div" class="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 pointer-events-none">
       <div
@@ -35,7 +47,8 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { playSound } from "@shared/sound.js";
+import { VolumeX } from "lucide-vue-next";
+import { isAudioUnlocked, playSound, unlockAudio } from "@shared/sound.js";
 import { createView } from "../lottery3d/view.js";
 
 const props = defineProps({
@@ -90,6 +103,12 @@ function layout() {
 let resizer = null;
 const loading = ref(true);
 const error = ref("");
+const audioLocked = ref(false);
+
+async function enableAudio() {
+  await unlockAudio();
+  audioLocked.value = !isAudioUnlocked();
+}
 const people = ref([]);
 const status = reactive({ preparing: false, running: false, done: false, winners: 0, ranking: [], canOpen: false, balls: 0 });
 const joins = ref([]);
@@ -134,6 +153,9 @@ function onKey(e) {
 
 onMounted(async () => {
   addEventListener("keydown", onKey);
+  audioLocked.value = !isAudioUnlocked();
+  window.addEventListener("pointerdown", enableAudio, { once: true });
+  window.addEventListener("keydown", enableAudio, { once: true });
   layout();
   resizer = new ResizeObserver(layout);
   resizer.observe(root.value);
@@ -153,6 +175,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   gone = true;
   removeEventListener("keydown", onKey);
+  window.removeEventListener("pointerdown", enableAudio);
+  window.removeEventListener("keydown", enableAudio);
   resizer?.disconnect();
   view?.dispose();
 });

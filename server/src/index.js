@@ -88,6 +88,7 @@ function mountSpa(router, routePath, dirName) {
 
 mountSpa(subApp, "/registration", "client-registration");
 mountSpa(subApp, "/admin", "client-admin");
+mountSpa(subApp, "/demo", "client-demo");
 
 if (!REGISTRATION_ONLY) {
   mountSpa(subApp, "/host", "client-host");

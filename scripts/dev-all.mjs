@@ -17,6 +17,7 @@ const APPS = [
   { prefix: "/host", dir: "client-host", label: "主持人播控端" },
   { prefix: "/play", dir: "client-audience", label: "观众互动端" },
   { prefix: "/registration", dir: "client-registration", label: "活动报名" },
+  { prefix: "/demo", dir: "client-demo", label: "独立演示台" },
 ];
 const PROXY_PREFIXES = ["/api", "/uploads", "/shared", "/socket.io"];
 
@@ -108,8 +109,9 @@ const launcherHtml = `<!DOCTYPE html>
   <p>接口 / 照片 / WebSocket 自动代理到打包测试端口 http://${BACKEND_HOST}:${BACKEND_PORT}</p>
   <ul>
     ${APPS.map((a) => `<li><a href="${a.prefix}/">${a.label}<span>${a.prefix}/</span></a></li>`).join("\n    ")}
-    <li><a href="/screen/?demo=race">弹珠赛跑循环演示<span>/screen/?demo=race</span></a></li>
-    <li><a href="/screen/?demo=stake">弹珠赛跑押分模拟 (200)<span>/screen/?demo=stake</span></a></li>
+    <li><a href="/demo/?demo=race">弹珠赛跑（含加球）<span>/demo/?demo=race</span></a></li>
+    <li><a href="/demo/?demo=balloons">晴空 3D 气球演示<span>/demo/?demo=balloons</span></a></li>
+    <li><a href="/demo/?demo=bonfire">篝火星空调试<span>/demo/?demo=bonfire</span></a></li>
   </ul>
 </body></html>`;
 
@@ -117,9 +119,9 @@ server.on("request", (req, res) => {
   const urlObj = new URL(req.url || "/", `http://localhost:${DEV_PORT}`);
   const { pathname, search } = urlObj;
 
-  // 兼容旧习惯：根路径 /?demo=race 或 /?demo=stake 直接跳到大屏端
+  // 兼容旧习惯：根路径 /?demo=... 直接跳到独立演示台 /demo/
   if (pathname === "/" && urlObj.searchParams.has("demo")) {
-    res.writeHead(302, { Location: `/screen/${search}` });
+    res.writeHead(302, { Location: `/demo/${search}` });
     res.end();
     return;
   }

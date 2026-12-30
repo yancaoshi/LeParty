@@ -266,13 +266,48 @@ export function registerRealtimeHandlers(io, socket) {
     }
   });
 
-  socket.on("stage:settle", async ({ sessionId, stageId } = {}, ack) => {
+  socket.on("stage:settle", async ({ sessionId, stageId, correctAnswer } = {}, ack) => {
     try {
       const summary = await writeQueue.enqueue(() => {
         const stage = db.prepare("SELECT * FROM stage WHERE id = ? AND session_id = ?").get(stageId, sessionId);
         if (!stage) throw new Error("stage_not_found");
         if (!["open", "closed", "settled", "ready"].includes(stage.status)) {
           throw new Error(`cannot_settle_from_${stage.status}`);
+        }
+        // 支持主持人结算前现场选择/填写答案（choice / fill_in_blank）
+        if (stage.type === "question" && (stage.question_type === "choice" || stage.question_type === "fill_in_blank")) {
+          const isFill = stage.question_type === "fill_in_blank";
+          if (correctAnswer !== undefined && correctAnswer !== null) {
+            let nextVal = "";
+            if (isFill) {
+              const list = Array.isArray(correctAnswer)
+                ? correctAnswer.map((s) => String(s || "").trim()).filter(Boolean)
+                : String(correctAnswer).split(/[,，|\/]/).map((s) => s.trim()).filter(Boolean);
+              if (list.length) nextVal = JSON.stringify(list);
+            } else {
+              const picked = String(correctAnswer).trim();
+              if (picked) nextVal = picked;
+            }
+            if (nextVal) {
+              db.prepare("UPDATE stage SET correct_answer = ? WHERE id = ?").run(nextVal, stageId);
+              stage.correct_answer = nextVal;
+            }
+          }
+          const rawAns = String(stage.correct_answer ?? "").trim();
+          const hasAns = isFill
+            ? (() => {
+                if (!rawAns) return false;
+                try {
+                  const arr = JSON.parse(rawAns);
+                  return Array.isArray(arr) ? arr.some((s) => String(s || "").trim()) : Boolean(String(arr || "").trim());
+                } catch {
+                  return rawAns.split(/[,，|\/]/).some((s) => s.trim());
+                }
+              })()
+            : Boolean(rawAns);
+          if (!hasAns) {
+            throw new Error("answer_required");
+          }
         }
         return settleStageInDb(stageId);
       });

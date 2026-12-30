@@ -18,12 +18,16 @@ const TOSS = 2.2; // 弹板行程，两次相同
 const qz = (a) => ({ x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) });
 const qx90 = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
 
-export function createRace(RAPIER, count, { winners = 3, random = Math.random } = {}) {
+export function createRace(RAPIER, count, { winners = 3, random = Math.random, emitEvents = false } = {}) {
   const world = new RAPIER.World({ x: 0, y: -11, z: 0 });
   world.timestep = DT;
+  const eventQueue = emitEvents && RAPIER.EventQueue ? new RAPIER.EventQueue(true) : null;
+  const colliderKinds = new Map();
+  const colliderBodies = new Map();
   const statics = []; // 供渲染：{ kind, pos, rot, size }
   const addStatic = (kind, pos, rot, size, desc, restitution = 0.35, friction = 0.25) => {
-    world.createCollider(desc.setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setRestitution(restitution).setFriction(friction));
+    const c = world.createCollider(desc.setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setRestitution(restitution).setFriction(friction));
+    if (eventQueue) colliderKinds.set(c.handle, kind);
     statics.push({ kind, pos, rot, size });
   };
   const box = (kind, pos, rot, hx, hy, hz, rest, fric) => addStatic(kind, pos, rot, { hx, hy, hz }, RAPIER.ColliderDesc.cuboid(hx, hy, hz), rest, fric);
@@ -47,13 +51,17 @@ export function createRace(RAPIER, count, { winners = 3, random = Math.random } 
   }
 
   // 会动的部件：运动学刚体，力是看得见的
-  const kinematic = (x, y, z, hx, hy, hz) => {
+  const kinematic = (kind, x, y, z, hx, hy, hz) => {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.4).setRestitution(0.2), body);
+    const col = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.4).setRestitution(0.2), body);
+    if (eventQueue) {
+      colliderKinds.set(col.handle, kind);
+      colliderBodies.set(col.handle, body);
+    }
     return { body, x, y, z, hx, hy, hz };
   };
-  const spinners = SPINNERS.map((s) => ({ ...kinematic(X(s.x), Y(s.y), 0, s.len * S, 0.16, DEPTH / 2), speed: s.speed }));
-  const plateRow = (py) => Array.from({ length: PLATES }, (_, i) => kinematic(-6 + i * 2 + 1, Y(py) - 0.3, 0, 0.98, 0.3, DEPTH / 2));
+  const spinners = SPINNERS.map((s) => ({ ...kinematic("spinner", X(s.x), Y(s.y), 0, s.len * S, 0.16, DEPTH / 2), speed: s.speed }));
+  const plateRow = (py) => Array.from({ length: PLATES }, (_, i) => kinematic("plate", -6 + i * 2 + 1, Y(py) - 0.3, 0, 0.98, 0.3, DEPTH / 2));
   const floor = { py: TRACK.gateY, plates: plateRow(TRACK.gateY), jumps: [], tosses: 0, nextAt: 0.6 };
   const gates = GATES.map((g) => ({ py: g.y, plates: plateRow(g.y), jumps: [], tosses: 0, nextAt: null, open: false }));
 
@@ -68,16 +76,23 @@ export function createRace(RAPIER, count, { winners = 3, random = Math.random } 
     const y = Y(TRACK.gateY) + r + 0.22 + row * stepY;
     const z = 0;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setCcdEnabled(true));
-    world.createCollider(RAPIER.ColliderDesc.ball(r).setRestitution(0.58).setFriction(0.2).setDensity(1), body);
+    const desc = RAPIER.ColliderDesc.ball(r).setRestitution(0.58).setFriction(0.2).setDensity(1);
+    if (eventQueue && RAPIER.ActiveEvents) desc.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+    const col = world.createCollider(desc, body);
+    if (eventQueue) {
+      colliderKinds.set(col.handle, "marble");
+      colliderBodies.set(col.handle, body);
+    }
     return { i, body, done: false, best: y, since: 0 };
   });
 
-  return { world, marbles, r, statics, spinners, floor, gates, winners: Math.min(winners, count), finished: [], t: 0, floorGoneAt: null, nudges: 0, random };
+  return { world, marbles, r, statics, spinners, floor, gates, winners: Math.min(winners, count), finished: [], t: 0, floorGoneAt: null, nudges: 0, random, eventQueue, colliderKinds, colliderBodies, events: [] };
 }
 
 const JUMP = 0.45;
 function jump(race, row) {
   row.jumps.push({ t: race.t, power: row.plates.map(() => TOSS * (0.88 + race.random() * 0.12)) });
+  if (race.eventQueue) race.events.push({ type: "toss", speed: 10, y: Y(row.py) });
 }
 
 /** 大部分落在这块板上方的球是否已经落回板面附近 */
@@ -125,8 +140,12 @@ function removeRow(race, row) {
 
 export function stepRace(race) {
   race.t += DT;
+  if (race.events?.length) race.events.length = 0;
   const { t, floor } = race;
-  if (runPlates(race, floor)) race.floorGoneAt = t;
+  if (runPlates(race, floor)) {
+    race.floorGoneAt = t;
+    if (race.eventQueue) race.events.push({ type: "gate", speed: 12, y: Y(floor.py) });
+  }
   for (const g of race.gates) {
     if (g.open) continue;
     if (g.nextAt === null) {
@@ -137,12 +156,41 @@ export function stepRace(race) {
       });
       if (near) g.nextAt = t + 2.5;
     }
-    if (runPlates(race, g)) g.open = true;
+    if (runPlates(race, g)) {
+      g.open = true;
+      if (race.eventQueue) race.events.push({ type: "gate", speed: 12, y: Y(g.py) });
+    }
   }
   const spin = race.floorGoneAt === null ? 0 : t - race.floorGoneAt;
   for (const s of race.spinners) s.body.setNextKinematicRotation(qz(-spin * s.speed));
 
-  race.world.step();
+  if (race.eventQueue) {
+    race.world.step(race.eventQueue);
+    race.eventQueue.drainCollisionEvents((h1, h2, started) => {
+      if (!started) return;
+      const k1 = race.colliderKinds.get(h1);
+      const k2 = race.colliderKinds.get(h2);
+      if (k1 !== "marble" && k2 !== "marble") return;
+      const b1 = race.colliderBodies.get(h1);
+      const b2 = race.colliderBodies.get(h2);
+      const v1 = b1 ? b1.linvel() : { x: 0, y: 0 };
+      const v2 = b2 ? b2.linvel() : { x: 0, y: 0 };
+      const speed = Math.hypot(v1.x - v2.x, v1.y - v2.y);
+      const other = k1 === "marble" ? k2 : k1;
+      const y = b1 && b2
+        ? (b1.translation().y + b2.translation().y) * 0.5
+        : (b1 ? b1.translation().y : b2 ? b2.translation().y : 0);
+      if (other === "bumper") {
+        if (speed >= 2.0) race.events.push({ type: "bumper", speed, y });
+      } else if (other === "peg") {
+        if (speed >= 2.5) race.events.push({ type: "peg", speed, y });
+      } else if (other === "plate" || other === "ramp" || other === "side" || other === "floor" || other === "spinner") {
+        if (speed >= 2.5) race.events.push({ type: "board", speed, y });
+      }
+    });
+  } else {
+    race.world.step();
+  }
 
   for (const m of race.marbles) {
     if (m.done) continue;

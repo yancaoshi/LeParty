@@ -115,6 +115,7 @@
           <div v-if="form.question_type === 'choice'" class="flex items-center gap-2">
             <span class="text-slate-400">正确选项：</span>
             <select v-model="form.correct_answer" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-white">
+              <option value="">（留空 · 主持人结算前现场选择）</option>
               <option v-for="opt in form.options" :key="opt.id" :value="opt.id">{{ opt.id }} · {{ opt.label }}</option>
             </select>
           </div>
@@ -130,8 +131,8 @@
 
         <!-- Fill in blank answers -->
         <div v-if="form.question_type === 'fill_in_blank'">
-          <label class="text-slate-400 block mb-1">等价正确答案（多个用逗号分隔）</label>
-          <input v-model="form.fill_answers" placeholder="例如：老王烧烤, 南门烧烤" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          <label class="text-slate-400 block mb-1">等价正确答案（多个用逗号分隔；留空则由主持人结算前现场填写）</label>
+          <input v-model="form.fill_answers" placeholder="例如：老王烧烤, 南门烧烤（可留空）" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
         </div>
 
         <!-- Subjective Audience Vote Config -->
@@ -358,7 +359,10 @@ function stageLabel(st) {
   if (st.question_type === "subjective") return st.scoring_mode === "audience_vote" ? "观众打分" : "快问快答";
   if (st.question_type === "majority_choice") return "多数派题";
   if (st.question_type === "mutual_pick") return "心有灵犀";
-  return st.question_type === "fill_in_blank" ? "填空题" : "选择题";
+  const rawAns = String(st.correct_answer ?? "").trim();
+  const emptyAns = !rawAns || rawAns === "[]";
+  const base = st.question_type === "fill_in_blank" ? "填空题" : "选择题";
+  return emptyAns ? `${base} · 现场定答案` : base;
 }
 
 function badgeClass(st) {

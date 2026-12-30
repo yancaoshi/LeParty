@@ -402,6 +402,59 @@
       @cancel="modal.open = false"
       @confirm="runModalAction"
     />
+
+    <!-- 主持人现场指定/填写本题答案后结算 -->
+    <div v-if="liveAnswerModal.open" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+        <div>
+          <h3 class="text-lg font-black text-white">请确认本题正确答案并结算</h3>
+          <p class="text-xs text-slate-400 mt-1">{{ currentStage?.title }}</p>
+        </div>
+
+        <div v-if="currentStage?.question_type === 'choice'" class="space-y-2">
+          <button
+            v-for="opt in (currentStage?.options || [])"
+            :key="opt.id"
+            type="button"
+            @click="liveAnswerModal.choiceId = opt.id"
+            class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition"
+            :class="liveAnswerModal.choiceId === opt.id
+              ? 'bg-emerald-600/25 border-emerald-400 text-white'
+              : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-slate-500'"
+          >
+            <span class="w-7 h-7 rounded-lg flex items-center justify-center font-black shrink-0"
+              :class="liveAnswerModal.choiceId === opt.id ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-amber-300'"
+            >{{ opt.id }}</span>
+            <span class="font-bold">{{ opt.label }}</span>
+          </button>
+        </div>
+
+        <div v-else-if="currentStage?.question_type === 'fill_in_blank'" class="space-y-2">
+          <label class="text-xs text-slate-400 block">输入正确答案（多个等价答案用逗号或 / 分隔）</label>
+          <input
+            v-model="liveAnswerModal.fillText"
+            type="text"
+            placeholder="例如：北京, 北京市"
+            @keyup.enter="confirmLiveAnswerSettle"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-base text-white focus:outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            @click="liveAnswerModal.open = false"
+            class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"
+          >取消</button>
+          <button
+            type="button"
+            @click="confirmLiveAnswerSettle"
+            class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black"
+          >确认并结算</button>
+        </div>
+      </div>
+    </div>
+
     <ToastContainer />
   </div>
 </template>
@@ -619,9 +672,75 @@ async function hostClose() {
   showToast("已截止作答", "warn");
 }
 
+const liveAnswerModal = reactive({ open: false, choiceId: "", fillText: "" });
+
+function needsLiveAnswer(stage) {
+  return stage?.type === "question" && (stage.question_type === "choice" || stage.question_type === "fill_in_blank");
+}
+
+function hasStageAnswer(stage) {
+  if (!stage) return false;
+  const raw = String(stage.correct_answer ?? "").trim();
+  if (!raw) return false;
+  if (stage.question_type === "fill_in_blank") {
+    try {
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.some((s) => String(s || "").trim()) : Boolean(String(arr || "").trim());
+    } catch {
+      return raw.split(/[,，|\/]/).some((s) => s.trim());
+    }
+  }
+  return true;
+}
+
+function openLiveAnswerModal(stage) {
+  liveAnswerModal.choiceId = stage?.question_type === "choice" ? String(stage.correct_answer || "") : "";
+  if (stage?.question_type === "fill_in_blank") {
+    try {
+      const arr = JSON.parse(String(stage.correct_answer || "[]"));
+      liveAnswerModal.fillText = Array.isArray(arr) ? arr.join(", ") : String(arr || "");
+    } catch {
+      liveAnswerModal.fillText = String(stage.correct_answer || "");
+    }
+  } else {
+    liveAnswerModal.fillText = "";
+  }
+  liveAnswerModal.open = true;
+}
+
+async function confirmLiveAnswerSettle() {
+  const stage = currentStage.value;
+  if (!stage) return;
+  let answer = null;
+  if (stage.question_type === "choice") {
+    if (!liveAnswerModal.choiceId) return showToast("请先选择一个正确选项", "warn");
+    answer = liveAnswerModal.choiceId;
+  } else if (stage.question_type === "fill_in_blank") {
+    const list = liveAnswerModal.fillText.split(/[,，|\/]/).map((s) => s.trim()).filter(Boolean);
+    if (!list.length) return showToast("请输入至少一个正确答案", "warn");
+    answer = list;
+  }
+  const resp = await emitAck(socket, "stage:settle", {
+    sessionId: sessionId.value,
+    stageId: stage.id,
+    correctAnswer: answer,
+  });
+  if (!resp?.ok) return showToast(resp?.error === "answer_required" ? "请先填写/选择本题答案再结算" : (resp?.error || "结算失败"), "error");
+  liveAnswerModal.open = false;
+  showToast("已保存答案并完成结算广播", "success");
+}
+
 async function hostSettle() {
   if (!currentStage.value) return;
+  if (needsLiveAnswer(currentStage.value) && !hasStageAnswer(currentStage.value)) {
+    openLiveAnswerModal(currentStage.value);
+    return;
+  }
   const resp = await emitAck(socket, "stage:settle", { sessionId: sessionId.value, stageId: currentStage.value.id });
+  if (resp?.error === "answer_required") {
+    openLiveAnswerModal(currentStage.value);
+    return;
+  }
   if (!resp?.ok) return showToast(resp?.error || "结算失败", "error");
   showToast("已结算并广播大屏", "success");
 }

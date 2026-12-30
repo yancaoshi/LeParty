@@ -11,7 +11,8 @@
     "client-admin",
     "client-host",
     "client-screen",
-    "client-audience"
+    "client-audience",
+    "client-demo"
   ],
   "scripts": {
     "dev": "node scripts/dev-all.mjs",
@@ -24,7 +25,8 @@
     "build:audience": "vite build client-audience",
     "build:admin": "vite build client-admin",
     "build:registration": "vite build client-registration",
-    "build": "npm run build:screen && npm run build:host && npm run build:audience && npm run build:admin && npm run build:registration",
+    "build:demo": "vite build client-demo",
+    "build": "npm run build:screen && npm run build:host && npm run build:audience && npm run build:admin && npm run build:registration && npm run build:demo",
     "test:registration": "node --test server/tests/registration.test.mjs",
     "test:majority": "node --test server/tests/majority-choice.test.mjs",
     "test:mutual": "node --test server/tests/mutual-pick.test.mjs",

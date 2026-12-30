@@ -4,6 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { withBase } from "@shared/basePath.js";
+import { setSoundLoopVolume, startSoundLoop, stopSoundLoop } from "@shared/sound.js";
 import * as Race from "./raceSim.js";
 import * as Drum from "./drumSim.js";
 import { TRACK } from "./course.js";
@@ -41,6 +42,9 @@ function rng(seed) {
   };
 }
 
+// 缓存已加载的头像图片，加球重建场景时同步直接绘制，避免旧球闪烁
+const avatarImgCache = new Map();
+
 /** 球面贴图：底色 + 两面头像（有照片用照片），滚动时能看出在转 */
 function marbleMaterial(person) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 256, height: 128 });
@@ -71,11 +75,20 @@ function marbleMaterial(person) {
     }
     map.needsUpdate = true;
   };
-  draw(null);
-  if (person.photo_now_path) {
-    const img = new Image();
-    img.onload = () => draw(img);
-    img.src = withBase(person.photo_now_path);
+  const src = person.photo_now_path ? withBase(person.photo_now_path) : "";
+  const cached = src ? avatarImgCache.get(src) : null;
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    draw(cached);
+  } else {
+    draw(null);
+    if (src) {
+      const img = cached || new Image();
+      if (!cached) {
+        avatarImgCache.set(src, img);
+        img.src = src;
+      }
+      img.addEventListener("load", () => draw(img), { once: true });
+    }
   }
   return new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.6 });
 }
@@ -202,17 +215,32 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     if (j >= 0) swap(ball, j);
   }
 
-  function newRace() {
-    return Race.createRace(RAPIER, owners.length, { winners, random: rng(seed) });
+  let lastBoardAt = 0;
+  let lastPegAt = 0;
+  let lastBumperAt = 0;
+  let lastGateAt = 0;
+  let lastAnyHitAt = 0;
+  let recentHitTimes = [];
+  let rollActive = false;
+
+  function stopRoll() {
+    if (!rollActive) return;
+    rollActive = false;
+    stopSoundLoop("race_roll");
+  }
+
+  function newRace(opts = {}) {
+    return Race.createRace(RAPIER, owners.length, { winners, random: rng(seed), ...opts });
   }
 
   function buildRace() {
-    sim = newRace();
+    stopRoll();
+    sim = newRace({ emitEvents: true });
     sim.scanned = 0;
     art ||= createTrackArt(sim);
     art.reset();
     group.add(art.root);
-    extras = { camY: Race.Y(TRACK.gateY) + 6, crossed: [] };
+    extras = { camY: Race.Y(TRACK.gateY) + 6, crossed: [], celebrated: false };
     buildBalls(sim.marbles, sim.r);
   }
 
@@ -249,6 +277,7 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   }
 
   function clear() {
+    stopRoll();
     scene.remove(group);
     group.traverse((o) => {
       if (o.userData.keep) return;
@@ -468,12 +497,86 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
   }
 
   function syncRace(dt) {
+    const slope = Math.tan((camera.fov / 2) * (Math.PI / 180));
+    const dist = 6.5 / (slope * camera.aspect) + 1.27; // 两侧灯轨正好入画
+    const halfViewH = dist * slope;
+    // 窗口内满音量，边缘到 1.8 倍半高平滑衰减，更远处直接忽略
+    const viewGain = (y) => {
+      if (typeof y !== "number") return 1;
+      const d = Math.abs(y - extras.camY);
+      const inner = halfViewH * 0.9;
+      const outer = halfViewH * 1.8;
+      if (d <= inner) return 1;
+      if (d >= outer) return 0;
+      const k = (d - inner) / (outer - inner);
+      return 1 - k * 0.85;
+    };
+
     if (running) {
       carry += dt;
       while (carry >= Race.DT) {
         // 名次决出后再跑 3 秒，让中奖的球落到底板上
         if (!doneAt || sim.t - doneAt < 3) {
           Race.stepRace(sim);
+          // 物理碰撞 / 弹板 / 闸门音效：窗口衰减 + 每帧只挑最强的一声 + 全局节流与并发上限
+          if (sim.events?.length) {
+            const nowMs = performance.now();
+            recentHitTimes = recentHitTimes.filter((t) => nowMs - t < 500);
+            const activeCount = sim.marbles.reduce((n, m) => n + (m.done ? 0 : 1), 0);
+            const crowdBoost = activeCount > 24 ? 1.35 : activeCount > 12 ? 1.15 : 1;
+
+            let bestGate = null;
+            let bestGateGain = 0;
+            let bestHit = null;
+            let bestHitGain = 0;
+            let bestScore = 0;
+            const PRIO = { bumper: 1.35, board: 1.0, peg: 0.9 };
+            for (const ev of sim.events) {
+              const g = viewGain(ev.y);
+              if (g <= 0) continue;
+              if (ev.type === "gate" || ev.type === "toss") {
+                if (!bestGate || ev.type === "gate" || g > bestGateGain) {
+                  bestGate = ev;
+                  bestGateGain = g;
+                }
+              } else if (ev.speed >= 2.6 * crowdBoost) {
+                const score = ev.speed * g * PRIO[ev.type];
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestHit = ev;
+                  bestHitGain = g;
+                }
+              }
+            }
+
+            if (bestGate && nowMs - lastGateAt >= 320) {
+              lastGateAt = nowMs;
+              const baseVol = bestGate.type === "gate" ? 0.52 : 0.45;
+              onSound("race_launch", { volume: baseVol * bestGateGain, rate: bestGate.type === "gate" ? 1.08 : 0.96 + Math.random() * 0.08 });
+            }
+
+            // 全局限制：任意两次碰撞至少间隔 70ms，500ms 窗口内最多响 5 次
+            if (bestHit && nowMs - lastAnyHitAt >= 70 && recentHitTimes.length < 5) {
+              let play = false;
+              if (bestHit.type === "bumper" && nowMs - lastBumperAt >= 140) {
+                lastBumperAt = nowMs;
+                onSound("race_bumper", { volume: Math.min(0.46, 0.18 + (bestHit.speed / 16) * 0.28) * bestHitGain, rate: 0.92 + Math.random() * 0.2 });
+                play = true;
+              } else if (bestHit.type === "board" && nowMs - lastBoardAt >= 130) {
+                lastBoardAt = nowMs;
+                onSound("race_board", { volume: Math.min(0.42, 0.15 + (bestHit.speed / 14) * 0.27) * bestHitGain, rate: 0.88 + Math.random() * 0.26 });
+                play = true;
+              } else if (bestHit.type === "peg" && nowMs - lastPegAt >= 140) {
+                lastPegAt = nowMs;
+                onSound("race_peg", { volume: Math.min(0.32, 0.12 + (bestHit.speed / 16) * 0.2) * bestHitGain, rate: 0.9 + Math.random() * 0.3 });
+                play = true;
+              }
+              if (play) {
+                lastAnyHitAt = nowMs;
+                recentHitTimes.push(nowMs);
+              }
+            }
+          }
           // 同一个人的多颗球只算一次名次
           while (won.length < winners && sim.scanned < sim.finished.length) {
             const { i } = sim.finished[sim.scanned++];
@@ -481,11 +584,44 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
             if (isWinner(person)) continue;
             won.push(person);
             extras.crossed.push({ x: sim.marbles[i].body.translation().x, marble: sim.marbles[i] });
-            onSound("ding");
+            onSound("ding", { volume: 0.8 });
           }
-          if (won.length >= winners && !doneAt) doneAt = sim.t;
-        } else done = true;
+          if (won.length >= winners && !doneAt) {
+            doneAt = sim.t;
+            if (!extras.celebrated) {
+              extras.celebrated = true;
+              onSound("fanfare", { volume: 0.78 });
+              onSound("applause", { volume: 0.62 });
+              onSound("fireworks", { volume: 0.55 });
+            }
+          }
+        } else {
+          done = true;
+          stopRoll();
+        }
         carry -= Race.DT;
+      }
+      // 持续滚动底噪：开闸下落期间按场上活跃球平均速度调整音量
+      if (sim.floorGoneAt !== null && !done) {
+        const active = sim.marbles.filter((m) => !m.done);
+        if (active.length) {
+          let sumSpd = 0;
+          for (const m of active) {
+            const v = m.body.linvel();
+            sumSpd += Math.hypot(v.x, v.y);
+          }
+          const avg = sumSpd / active.length;
+          const tailFade = doneAt ? Math.max(0, 1 - (sim.t - doneAt) / 2.2) : 1;
+          const targetVol = Math.min(0.09, (avg / 14) * 0.08) * tailFade;
+          if (!rollActive) {
+            rollActive = true;
+            startSoundLoop("race_roll", targetVol);
+          } else {
+            setSoundLoopVolume("race_roll", targetVol);
+          }
+        } else {
+          stopRoll();
+        }
       }
     }
     const falling = sim.floorGoneAt !== null;
@@ -513,8 +649,6 @@ export async function createView(canvas, { onUpdate = () => {}, onSound = () => 
     // 镜头跟着领先者；结束时把最下面的底板收进画面
     const end = Race.Y(TRACK.finishY) + 0.5;
     // 画面比 3:4 更窄时镜头后退，保证赛道宽度完整，多出来的高度用来看更长的赛道
-    const slope = Math.tan((camera.fov / 2) * (Math.PI / 180));
-    const dist = 6.5 / (slope * camera.aspect) + 1.27; // 两侧灯轨正好入画
     const prepBase = Race.Y(TRACK.gateY) - 2.6 + dist * slope;
     const pileTop = sim.marbles.length ? Math.max(...sim.marbles.map((m) => m.body.translation().y)) + sim.r : Race.Y(TRACK.gateY);
     const prepTarget = Math.max(prepBase, pileTop + 2.5 - dist * slope);
