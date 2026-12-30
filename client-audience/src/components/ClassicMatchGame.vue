@@ -58,11 +58,7 @@
         ]"
       >
         <template v-if="card.photo">
-          <img :src="withBase(card.photo)" :alt="card.badge" class="w-full h-full object-cover" :style="card.filter ? { filter: card.filter } : undefined" />
-          <span
-            class="absolute bottom-0 inset-x-0 text-[9px] font-black leading-tight"
-            :class="card.kind === 'old' ? 'bg-amber-500/90 text-slate-950' : 'bg-sky-500/90 text-white'"
-          >{{ card.badge }}</span>
+          <img :src="withBase(card.photo)" :alt="card.badge || '照片'" class="w-full h-full object-cover" :style="card.filter ? { filter: card.filter } : undefined" />
         </template>
         <span v-else class="leading-none text-3xl">{{ card.emoji }}</span>
       </button>

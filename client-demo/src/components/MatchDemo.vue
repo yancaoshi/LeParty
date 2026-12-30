@@ -90,15 +90,15 @@ function buildPairs(count) {
     if (p?.photo_old_path && p?.photo_now_path) {
       chosen.push({
         pairKey: `demo-pair-${i}`,
-        cardA: { photo: p.photo_old_path, emoji: p.avatar || "😊", kind: "old", badge: "照片1" },
-        cardB: { photo: p.photo_now_path, emoji: p.avatar || "😊", kind: "now", badge: "照片2" },
+        cardA: { photo: p.photo_old_path, emoji: p.avatar || "😊", kind: "old" },
+        cardB: { photo: p.photo_now_path, emoji: p.avatar || "😊", kind: "now" },
       });
     } else {
       const em = FALLBACK_EMOJIS[i % FALLBACK_EMOJIS.length];
       chosen.push({
         pairKey: `demo-pair-${i}`,
-        cardA: { photo: "", emoji: em, kind: "old", badge: "照片1" },
-        cardB: { photo: "", emoji: em, kind: "now", badge: "照片2" },
+        cardA: { photo: "", emoji: em, kind: "old" },
+        cardB: { photo: "", emoji: em, kind: "now" },
       });
     }
   }
