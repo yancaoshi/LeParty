@@ -63,6 +63,7 @@ export const DEMOS = [
   { key: "balloons", label: "晴空 3D 气球" },
   { key: "race", label: "弹珠赛跑（含加球）" },
   { key: "quiz", label: "题型大屏演示" },
+  { key: "match", label: "新旧照片连连看" },
 ];
 export const DEMO_KEYS = DEMOS.map((d) => d.key);
 </script>
